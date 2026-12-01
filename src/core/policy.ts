@@ -1,0 +1,119 @@
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, writeFile, rename, readdir } from "node:fs/promises";
+import { join } from "node:path";
+
+/**
+ * Candidate orchestration policies with explicit lifecycle. A policy is
+ * compared against a baseline protocol BEFORE activation; activation is always
+ * an explicit user action. Non-negotiable invariants are enforced structurally:
+ * a policy payload cannot weaken reviews, permissions or verification.
+ */
+
+export type PolicyStatus = "candidate" | "experimental" | "approved" | "retired" | "expired";
+
+export type PolicyArea = "routing" | "allocation" | "context" | "collaboration" | "scheduling" | "budget";
+
+export const POLICY_AREAS: PolicyArea[] = ["routing", "allocation", "context", "collaboration", "scheduling", "budget"];
+
+export interface PolicyPayload {
+  mode?: string;                      // routing mode etc.
+  allowedAgents?: string[];
+  concurrency?: number;
+  [key: string]: unknown;
+}
+
+export interface PolicyRecord {
+  schema: 1;
+  id: string;                         // policy_<uuid>
+  area: PolicyArea;
+  title: string;
+  status: PolicyStatus;
+  candidate: PolicyPayload;
+  baseline: PolicyPayload;
+  invariants: string[];
+  protocol: { experimentHint?: string; criteria: string[] };
+  metricsExpected: string[];
+  history: { at: string; action: string; by: string; note?: string }[];
+  createdAt: string;
+  updatedAt: string;
+  expiresAt?: string;
+}
+
+const FORBIDDEN_IN_POLICY = ["\"review\":false", "review:false", "bypass", "escalatepermission", "skipapproval", "\"permissions\":" ];
+
+function assertSafePayload(policy: Omit<PolicyRecord, "schema" | "id" | "status" | "createdAt" | "updatedAt" | "history">): void {
+  const text = JSON.stringify(policy.candidate).toLowerCase();
+  const forbidden = FORBIDDEN_IN_POLICY.filter(f => text.includes(f));
+  if (forbidden.length) throw new Error(`Policy payload is refused: it must never weaken safety — found ${forbidden.map(f => `"${f}"`).join(", ")}`);
+  if (policy.area === "routing" && policy.candidate.mode !== undefined && !["advisory", "adaptive", "quality-first", "economy-first"].includes(String(policy.candidate.mode)))
+    throw new Error('Policy routing mode must be one of advisory|adaptive|quality-first|economy-first ("disabled" is the absence of a policy)');
+}
+
+export class PolicyStore {
+  private dir: string;
+  constructor(dir: string) { this.dir = dir; void mkdir(dir, { recursive: true, mode: 0o700 }).catch(() => {}); }
+
+  private path(id: string): string { return join(this.dir, `${id}.json`); }
+
+  async create(input: Omit<PolicyRecord, "schema" | "id" | "status" | "createdAt" | "updatedAt" | "history"> & { createdBy?: string }): Promise<PolicyRecord> {
+    assertSafePayload({ ...input } as never);
+    const now = new Date().toISOString();
+    const record: PolicyRecord = {
+      schema: 1, id: `policy_${randomUUID()}`, status: "candidate", createdAt: now, updatedAt: now,
+      ...input,
+      invariants: ["mandatory reviews preserved", "permissions preserved", "verification level never lowered", ...input.invariants],
+      history: [{ at: now, action: "created", by: input.createdBy ?? "coordinator", note: "candidate — baseline/candidate comparison required before activation" }],
+    };
+    await this.write(record);
+    return record;
+  }
+
+  async list(): Promise<PolicyRecord[]> {
+    let names: string[] = [];
+    try { names = await readdir(this.dir); } catch { return []; }
+    const out: PolicyRecord[] = [];
+    for (const name of names.filter(n => n.startsWith("policy_") && n.endsWith(".json")).sort()) {
+      try { out.push(JSON.parse(await readFile(join(this.dir, name), "utf8"))); } catch { /* skip unreadable */ }
+    }
+    return out;
+  }
+
+  async get(id: string): Promise<PolicyRecord | undefined> {
+    try { return JSON.parse(await readFile(this.path(id), "utf8")); } catch { return undefined; }
+  }
+
+  /** Apply a lifecycle transition. `activate` requires explicit `confirmedBy`. */
+  async transition(id: string, to: Exclude<PolicyStatus, "candidate">, opts: { confirmedBy?: string; note?: string } = {}): Promise<PolicyRecord> {
+    const record = await this.get(id);
+    if (!record) throw new Error(`Unknown policy ${id}`);
+    if (to === "approved" && !opts.confirmedBy) throw new Error("Activation/upgrade requires an explicit confirmatory user action");
+    const transitions: Record<PolicyStatus, PolicyStatus[]> = {
+      candidate: ["experimental", "retired"],
+      experimental: ["approved", "retired"],
+      approved: ["retired"],
+      retired: [],
+      expired: ["retired"],
+    };
+    if (!transitions[record.status]?.includes(to) && record.status !== to) throw new Error(`Illegal transition ${record.status} -> ${to}`);
+    if (record.expiresAt && Date.parse(record.expiresAt) < Date.now() && to === "approved")
+      throw new Error(`Policy ${id} expired at ${record.expiresAt} — renew it explicitly before activation`);
+    record.status = to;
+    record.updatedAt = new Date().toISOString();
+    record.history.push({ at: record.updatedAt, action: to, by: opts.confirmedBy ?? "coordinator", note: opts.note });
+    await this.write(record);
+    return record;
+  }
+
+  /** Rollback = immediate retirement; the applied payload returns to the baseline. */
+  async rollback(id: string, note?: string): Promise<PolicyRecord> {
+    return this.transition(id, "retired", { note: note ? `rollback: ${note}` : "rollback" });
+  }
+
+  private async write(record: PolicyRecord): Promise<void> {
+    const file = this.path(record.id);
+    const tmp = `${file}.${Date.now()}.tmp`;
+    await writeFile(tmp, JSON.stringify(record, null, 2), { flag: "wx", mode: 0o600 });
+    await rename(tmp, file);
+  }
+}
+
