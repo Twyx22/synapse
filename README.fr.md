@@ -1,31 +1,40 @@
 # Synapse
 
-Runtime collaboratif pour OpenCode V2. Synapse organise les tâches sous forme de graphe de dépendances, fait travailler des agents en parallèle lorsque cela est pertinent, recueille leurs contributions et conserve les résultats dans une mémoire locale propre à chaque projet.
+Runtime collaboratif pour [OpenCode](https://opencode.ai/).
+[English](README.md)
 
-L'objectif n'est pas de multiplier les agents, mais de les utiliser lorsqu'ils apportent un bénéfice. Les workers restent en lecture seule par défaut. Les revues, les mesures de consommation et les propositions d'amélioration ne déclenchent ni déploiement ni changement de modèle automatique.
+Synapse est un plugin OpenCode V2 pour le travail qui gagne à être mené par plus d'un agent : un plan devient un graphe de dépendances, les tâches indépendantes s'exécutent en parallèle, leurs résultats reviennent dans la session principale. Les workers peuvent échanger des messages, livrer des résultats et demander des revues indépendantes. L'historique reste sur ta machine, scoped par projet.
+
+L'objectif n'est pas de multiplier les agents, mais de les utiliser lorsqu'ils apportent un bénéfice. Les workers restent en lecture seule par défaut. Les revues, les mesures de consommation et les propositions d'amélioration ne déclenchent ni déploiement ni changement de modèle automatique, et un patch relu n'est jamais mergé automatiquement.
 
 ## Installation
 
-Sous Linux, récupère le ZIP versionné et son installateur dans la release. Termine les missions actives, ferme OpenCode, puis exécute sans sudo :
-
-```sh
-bash install-synapse-v1.0.0.sh Synapse-OpenCode-v1.0.0.zip
-```
-
-Depuis les sources, avec Node.js 22+ et npm :
+**Depuis les sources** (Node.js 22+, npm) :
 
 ```sh
 npm install
 npm test
 npm run typecheck
-npm run setup -- --global --dry-run
-npm run setup -- --global
+npm run setup -- --global --dry-run   # aperçu
+npm run setup -- --global             # enregistrement global
 ```
 
-Redémarre OpenCode et vérifie `synapse_version` et `synapse_doctor` dans une nouvelle session. Pour une configuration limitée à un projet, remplace `--global` par `--project /chemin/absolu`.
+Pour un seul projet : `npm run setup -- --project /chemin/absolu`. Redémarre OpenCode puis vérifie `synapse_version`, `synapse_doctor` et `npm run health -- --project /chemin/absolu`.
 
-Le stockage persistant se trouve sous `${XDG_DATA_HOME:-$HOME/.local/share}/synapse/projects/`. Garde le chemin d'installation stable et ne publie ni sauvegardes, ni données de projets, ni rapports de diagnostic sans vérification.
+**Depuis une release Linux** : ZIP versionné + installateur + `SHA256SUMS.txt` dans la release, vérifier les empreintes, fermer OpenCode puis :
 
-La v1.0.0 est une première version majeure, pas une certification de production. Les limites et validations restantes sont détaillées dans le [README principal](README.md) et les [notes de version](release/v1.0.0.md). Les guides techniques historiques sont accessibles depuis [docs/](docs/README.md).
+```sh
+bash install-synapse-v1.0.0.sh Synapse-OpenCode-v1.0.0.zip
+```
 
-Licence MIT. Projet indépendant d'OpenCode.
+Garde un chemin d'installation stable ; installation et rollback : [docs/INSTALLATION.md](docs/INSTALLATION.md). Sans OpenCode : `npm run demo` (adaptateur simulé).
+
+## Documentation
+
+Le [README principal](README.md) donne la vue produit ; les guides détaillés vivent dans [docs/](docs/README.md) — [installation](docs/INSTALLATION.md), [contrats de tâches](docs/CONTRACTS.md), [capacité et verrous](docs/OPERATING.md), [stockage](docs/STORAGE.md), [patchs relus](docs/CONTRIBUTIONS.md), [expériences](docs/EXPERIMENTS.md), [diagnostics](docs/DIAGNOSTICS.md).
+
+## Données
+
+Le stockage persistant se trouve sous `${XDG_DATA_HOME:-$HOME/.local/share}/synapse/projects/`. Ne publie ni sauvegardes, ni données de projets, ni ZIP de diagnostic sans vérification.
+
+La v1.0 est une première version majeure, pas une certification de production. Licence MIT, projet indépendant d'OpenCode.
