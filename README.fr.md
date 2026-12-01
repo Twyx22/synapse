@@ -24,12 +24,14 @@ Pour un seul projet : `npm run setup -- --project /chemin/absolu`. Redémarre Op
 **Depuis une release Linux** : ZIP versionné + installateur + `SHA256SUMS.txt` dans la release, vérifier les empreintes, fermer OpenCode puis :
 
 ```sh
-bash install-synapse-v1.0.0.sh Synapse-OpenCode-v1.0.0.zip
+bash install-synapse-v2.0.0-rc.1.sh Synapse-OpenCode-v2.0.0-rc.1.zip
 ```
 
 Garde un chemin d'installation stable ; installation et rollback : [docs/INSTALLATION.md](docs/INSTALLATION.md). Sans OpenCode : `npm run demo` (adaptateur simulé).
 
 ## Documentation
+
+Les moteurs v2 (analyse de plan, routage par profils d'agents sous allowlist, budgets hiérarchiques, policies candidates, benchmark A–E, mémoire sémantique) sont opt-in et documentés dans [docs/V2.md](docs/V2.md) — par défaut, le comportement v1 est bit-identique.
 
 Le [README principal](README.md) donne la vue produit ; les guides détaillés vivent dans [docs/](docs/README.md) — [installation](docs/INSTALLATION.md), [contrats de tâches](docs/CONTRACTS.md), [capacité et verrous](docs/OPERATING.md), [stockage](docs/STORAGE.md), [patchs relus](docs/CONTRIBUTIONS.md), [expériences](docs/EXPERIMENTS.md), [diagnostics](docs/DIAGNOSTICS.md).
 

@@ -1,7 +1,28 @@
 # Changelog
 
-Notable changes by version. Earlier development notes are kept in [docs/CHANGELOG.md](docs/CHANGELOG.md).
+Notable changes by version.
 
+
+## 2.0.0-rc.1 — Adaptive Intelligence & Economics Engine (prerelease)
+
+### Added (all engines default to v1 behavior; anything absent from `options.v2` keeps the v1.0.0 execution path)
+- **Adaptive plan analysis** (`synapse_analyze`): explainable lexical estimates per task (complexity, uncertainty, scope, verification level...) plus strategy recommendation (single/sequential/parallel/hierarchical/swarm/hypotheses/hybrid), "too small to orchestrate" detection and allocation warnings (idle slots, artificial fragmentation, redundant siblings, budget starvation). Every value carries provenance `estimate`.
+- **Controller reorganization** (`engine.reorganize`): merge still-pending tasks into a NEW identity with provenance (`mergedFrom`), reviews never weakened, graph re-validated, revision journaled (`graph.revision`), failures leave no partial state.
+- **Model registry** (`synapse_models`): user-declared profiles (provider, model, pricing — never fabricated) with observed reliability published only at >= 5 samples, otherwise explicitly unknown.
+- **Routing** (`synapse_route`, per-plan `routing` option): modes `disabled` (v1 parity) | `advisory` (recommendation only) | `adaptive` | `quality-first` | `economy-first`. Decisions switch agents strictly inside a user allowlist, escalate at most `maxEscalations` per task, and are traced on the run (`routing.decision` events + task traces). The model of the host session itself is not exposed by the OpenCode SDK v2 API used here; routing acts on agent profiles, and any eventual host-side model binding is a config concern.
+- **Budgets** (`budgets` option, `synapse_budget`): hierarchical caps (sessions/agents/attempts/tokens/cost declared by the user) enforced at admission for sessions/agents/attempts; token/cost ceilings are advisory, reconciled after the run against the durable ledger; unknown usage keeps compliance `null` — zero is never treated as free.
+- **Task verification vocabulary** (`outcomeFor`): `done|verified|partially_verified|unverified|failed|blocked` derived from recorded evidence with levels (deterministic check > independent review > none) and source labels (simulated/local/real_host). An agent review is not proof.
+- **Evolution detections v2**: routing audit, retry churn, allocation mismatch, budget reconciliation proposals — advisory, never auto-adopted.
+- **Candidate policies** (`synapse_policy`): versioned lifecycle candidate→experimental→approved→retired with rollback, expiry guard, explicit user confirmation for activation, and structurally refused payloads that would weaken reviews or permissions.
+- **Benchmark framework** (`synapse_benchmark`): fixtures, reproducible A–E protocol (A/B/C documented as external manual protocols), isolation refusal on overlapping runs, efficiency metrics (verified success rate, tokens/cost per successful task, retry overhead, escalation rate...) with per-metric provenance; composite score refused without explicit weights.
+- **Semantic memory** (`SemanticMemory`): user/agent-saved project knowledge with provenance, confidence and invalidation; procedural/failure views derived from run outcomes. Lexical, local, no vector backend required.
+- Team messages gain optional `ackOf`/`priority`/`expiresAt` with validation.
+
+### Not measured
+No real-provider benchmark was executed for this release; benchmarks remain a protocol plus local test double validation. Performance claims in this changelog are zero.
+
+### Validation
+210 local tests passed (164 inherited + 46 new), `npm run typecheck` + `npm run typecheck:core` + `npm run demo` green. Golden regression test: a plan without `options.v2` executes with zero v2 traces (bit-identical v1 path).
 
 ## 1.0.0 — Collective Intelligence
 
@@ -16,7 +37,7 @@ Notable changes by version. Earlier development notes are kept in [docs/CHANGELO
 ### Validation
 164 local tests passed (157 inherited + 7 new). Core TypeScript check passed. Four independent Node processes performed 64 read-modify-write updates without losing events. Tests also cover competing execution/stop, crash locks, release after exceptions, economic coverage, doctor authorization and concurrent evolution config updates.
 
-A subsequent real-host diagnostic confirmed plugin activation. Not certified: complete SDK typecheck, fresh dependency audit, successful real Lean benchmark or complex multi-agent coding mission. Single-writer deployment remains recommended; no global distributed lock or power-loss durability guarantee. See docs/V1.md.
+A subsequent real-host diagnostic confirmed plugin activation. Not certified: complete SDK typecheck, fresh dependency audit, successful real Lean benchmark or complex multi-agent coding mission. Single-writer deployment remains recommended; no global distributed lock or power-loss durability guarantee. See docs/OPERATING.md and docs/RELEASING.md.
 
 
 ## Synapse v0.19.0 — Release Candidate

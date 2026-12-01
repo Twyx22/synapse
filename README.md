@@ -48,7 +48,7 @@ npm run doctor  -- --project /absolute/path/to/project
 Download the versioned ZIP, matching installer and `SHA256SUMS.txt` from [Releases](https://github.com/Twyx22/synapse/releases), verify the checksums, finish active runs and close OpenCode, then run as your normal user (not root):
 
 ```sh
-bash install-synapse-v1.0.0.sh Synapse-OpenCode-v1.0.0.zip
+bash install-synapse-v2.0.0-rc.1.sh Synapse-OpenCode-v2.0.0-rc.1.zip
 ```
 
 Keep the installation path stable between upgrades. The installer backs up the old installation and configuration; [installation and rollback](docs/INSTALLATION.md) covers the details and the manual rollback procedure.
@@ -96,6 +96,16 @@ Data lives under `${XDG_DATA_HOME:-$HOME/.local/share}/synapse/projects/`, keyed
 | Exact fixtures & lean profile | [docs/TOOLSET.md](docs/TOOLSET.md) |
 | Diagnostics & troubleshooting | [docs/DIAGNOSTICS.md](docs/DIAGNOSTICS.md) |
 | Priorities & releasing | [docs/ROADMAP.md](docs/ROADMAP.md), [docs/RELEASING.md](docs/RELEASING.md) |
+
+## v2.0.0-rc.1 engines
+
+Opt-in engines maximize intelligence per token: plan analysis with "too small to
+orchestrate" detection, model-profile routing inside a user allowlist
+(`disabled` by default — exact v1 behavior without it), hierarchical budgets
+with admission gates and post-run reconciliation (zero usage is never "free"),
+verified-claim vocabulary, candidate policies with explicit activation, semantic
+memory, and a reproducible A–E benchmark protocol whose external configs stay
+honestly `not_measured`. See [docs/V2.md](docs/V2.md).
 
 ## Status and security
 
