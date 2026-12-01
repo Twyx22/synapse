@@ -1,4 +1,4 @@
-# Synapse Diagnostics — v0.5.2
+# Diagnostics
 
 Ce système sert à **reproduire, diagnostiquer et corriger les problèmes** de Synapse à partir d'un rapport que tu peux joindre à une conversation. Il ne transmet rien automatiquement.
 

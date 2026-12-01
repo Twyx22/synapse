@@ -1,18 +1,18 @@
 # Documentation
 
-Start with [installation and rollback](INSTALLATION.md), then read [the 1.0 operating notes](V1.md).
+Start with the [README](../README.md) and [installation and rollback](INSTALLATION.md), then [operating notes](OPERATING.md).
 
 | Topic | Guide |
 | --- | --- |
-| Task contracts and reviews | [Contracts](CONTRACTS.md) |
-| Shared context and memory | [Cognition](COGNITION.md), [Team](TEAM.md) |
-| Storage, migration and recovery | [Storage](STORAGE.md), [1.0 notes](V1.md) |
-| Reviewed patch proposals | [Contributions](CONTRIBUTIONS.md) |
-| Logs and reports | [Diagnostics](DIAGNOSTICS.md), [Monitor](MONITOR.md) |
-| Usage and economic analysis | [Costs](COSTS.md), [Economics](ECONOMICS.md), [Strategy](STRATEGY.md) |
-| Controlled experiments | [Experiments](EXPERIMENTS.md), [Adaptive](ADAPTIVE.md) |
-| Small exact-output tasks | [Lean](LEAN.md), [Toolset](TOOLSET.md) |
-| Provider failures | [Provider](PROVIDER.md) |
+| Install, verify, rollback | [Installation](INSTALLATION.md) |
+| Runtime: capacity, locks, recovery | [Operating notes](OPERATING.md) |
+| Task contracts, timeouts and reviews | [Contracts](CONTRACTS.md) |
+| Reviewed patch proposals and project memory | [Contributions](CONTRIBUTIONS.md) |
+| Storage layout, migration, backups | [Storage](STORAGE.md) |
+| Logs, reports and troubleshooting | [Diagnostics](DIAGNOSTICS.md) |
+| Controlled concurrency experiments | [Experiments](EXPERIMENTS.md) |
+| Exact fixtures and the lean tool profile | [Toolset](TOOLSET.md) |
 | Development priorities | [Roadmap](ROADMAP.md) |
+| Maintainers: packaging a release | [Releasing](RELEASING.md) |
 
-Some component guides were written during the 0.x series and describe their original scope. The current README and 1.0 notes take precedence for operational guidance. For maintainers, see [release packaging](RELEASING.md). Historical release notes are retained in [the changelog](CHANGELOG.md).
+Historical version notes from the 0.x series were removed in 2026-12; their essence lives in the [changelog](../CHANGELOG.md), the tool descriptions and these guides.

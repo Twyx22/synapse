@@ -29,4 +29,4 @@ A successful health check confirms one active server plugin at the expected sour
 
 ## Rollback and storage
 
-Before an upgrade, back up each relevant project separately. The release installer captures the initialized store for the installation-directory project only; other project stores are not copied. It never automatically restores XDG state. See [storage](STORAGE.md) and the [1.0 recovery notes](V1.md) for the manual rollback procedure and how to deal with residual locks. Never delete a lock while a writer or remote task may be active, and never share private backups.
+Before an upgrade, back up each relevant project separately. The release installer captures the initialized store for the installation-directory project only; other project stores are not copied. It never automatically restores XDG state. See [storage](STORAGE.md) and the [recovery notes](OPERATING.md) for the manual rollback procedure and how to deal with residual locks. Never delete a lock while a writer or remote task may be active, and never share private backups.

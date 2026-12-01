@@ -1,37 +1,40 @@
-# Synapse 0.7.0 — Contrats de collaboration
+# Task contracts
 
-Le test réel de la 0.6.0 a terminé ses deux tâches sans aucun message direct ou récupération explicite. Le nouveau contrat permet de déclarer ces actions comme des critères obligatoires, contrôlés par le moteur et non par une déclaration du modèle.
+Contracts make collaboration criteria (submission, direct messaging, message retrieval) mandatory and engine-checked instead of hoped-for. They do not prove that a result is semantically correct: independent reviews and fixtures still apply.
 
-## Exemple de plan (arguments de synapse_plan)
+## Example plan (`synapse_plan` arguments)
 
 ```json
 {
-  "objective": "Vérifier une transmission et une revue",
+  "objective": "Verify a transmission and a review",
   "concurrency": 2,
   "tasks": [
-    {"id":"a","title":"Calcul","instruction":"Calcule 15 × 15, envoie le résultat à b, puis soumets-le.","review":false,"maxAttempts":1,"timeoutSeconds":300,"contract":{"requireSubmit":true,"sendTo":["b"]}},
-    {"id":"b","title":"Vérification","instruction":"Consulte ton inbox, vérifie le calcul et soumets ta conclusion.","dependsOn":["a"],"review":true,"maxAttempts":1,"timeoutSeconds":300,"contract":{"requireSubmit":true,"receiveFrom":["a"]}}
+    {"id":"a","title":"Compute","instruction":"Compute 15 × 15, send the result to b, then submit it.","review":false,"maxAttempts":1,"timeoutSeconds":300,"contract":{"requireSubmit":true,"sendTo":["b"]}},
+    {"id":"b","title":"Verify","instruction":"Check your inbox, verify the computation and submit your conclusion.","dependsOn":["a"],"review":true,"maxAttempts":1,"timeoutSeconds":300,"contract":{"requireSubmit":true,"receiveFrom":["a"]}}
   ]
 }
 ```
 
-Après autorisation du travail et du coût des modèles, exécuter avec `synapse_execute`. Pour une transmission obligatoire, le destinataire doit avoir le producteur comme dépendance directe ou transitive ; le producteur doit déclarer `sendTo`. Les transmissions simultanées facultatives restent possibles, mais elles ne constituent pas des rendez-vous interactifs garantis.
+Run with `synapse_execute` after the user authorizes the work and its cost. For a mandatory transmission, the recipient must depend directly or transitively on the producer, and the producer must declare `sendTo`. Simultaneous optional transmissions remain possible but are not guaranteed interactive rendez-vous.
 
-- `requireSubmit`: résultat reçu par le canal explicite `synapse_submit`, pas par le fallback contextuel.
-- `sendTo`: message direct observé pour chaque destinataire déclaré, avant son état terminal. Un broadcast ne suffit pas.
-- `receiveFrom`: récupération via l'outil `synapse_inbox` d'un message direct émis par la tentative réussie du producteur. Le contexte préchargé ne suffit pas.
-- Le moteur contrôle ces obligations avant la revue indépendante. Un défaut entraîne un échec ou une nouvelle tentative si le plafond déclaré le permet. Les dépendants sont bloqués en cas d'échec définitif. Les erreurs sont enregistrées dans `task.contract_error`.
-- Le contrat est facultatif et n'est pas rétroactivement ajouté aux anciens runs. Le statut de conformité ne prouve pas la justesse du résultat, ni la compréhension du message par le modèle. Les revues et validations habituelles restent nécessaires.
+## Contract fields
 
-## Délais de session
+- `requireSubmit` — the result must arrive through the explicit `synapse_submit` channel, not the context fallback.
+- `sendTo` — a direct message must be observed for each declared recipient before that recipient's terminal state. A broadcast is not enough.
+- `receiveFrom` — the recipient must retrieve, via `synapse_inbox`, a direct message sent by the producer's successful attempt. Pre-loaded context does not count.
 
-`timeoutSeconds` : entier de 10 à 1800, défaut 600. Le délai commence au lancement de la collecte (prompt, wait, contexte), après création/configuration de la session. Il s'applique individuellement à la session de travail ou de revue, non à tout le graphe. Une expiration enregistre `agent.timeout`, demande l'interruption de la session et échoue sans nouvelle tentative automatique du worker. Une interruption distante non confirmée doit être inspectée dans OpenCode ; elle ne prouve pas que la facturation a cessé. Les appels de création/configuration, le conseil d'évolution global et les opérations Git ne disposent pas encore de deadlines globales. Les heartbeats ne sont pas une preuve de génération active.
+The engine checks these obligations before the independent review. A violation fails the task or retries it if the attempt ceiling allows; failed dependencies stay blocked. Violations are recorded in `task.contract_error` and visible through `contractEvidence`.
 
-## Suivi et test
+The contract is optional and is never added retroactively to old runs. Contract compliance does not establish result correctness or model comprehension.
 
-- `synapse_status` ou `synapse_execute` expose `contractEvidence`, y compris les obligations manquantes et le canal de soumission.
-- `npm run monitor` et `synapse_profile` exposent les compteurs de défauts de contrat et de timeouts.
-- `synapse_diagnostics_export` inclut des compteurs de conformité sans corps de message ni résultat. Examiner le ZIP avant partage.
-- Le scan du conseil peut produire une idée `contract_compliance` sur les défauts de conformité. Les débats restent soumis à autorisation et les idées ne sont pas des changements automatiques.
+## Session timeouts
 
-La suite locale utilise un adaptateur simulé. Il faut tester le plan ci-dessus sur un véritable hôte OpenCode avant de considérer l'intégration validée. Aucun changement des permissions ni des dépendances npm n'a été introduit ; les alertes amont ne sont pas corrigées par cette version.
+`timeoutSeconds` — integer from 10 to 1800, default 600. It bounds prompt/wait/context collection for one worker or review session, not the whole graph. Expiration records `agent.timeout`, requests session interruption and fails the attempt without an automatic worker retry. An unconfirmed remote interruption must be inspected in OpenCode; it does not prove that billing stopped. Heartbeats are adapter activity, not proof of generation.
+
+## Monitoring and testing
+
+- `synapse_status` / `synapse_execute` expose `contractEvidence`, including missing obligations.
+- `npm run monitor` and `synapse_profile` expose contract-defect and timeout counters.
+- `synapse_diagnostics_export` includes compliance counters, without message bodies or results. Inspect the ZIP before sharing.
+
+The local test suite uses a simulated adapter. Validate the example plan on a real OpenCode host before considering integration proven.
