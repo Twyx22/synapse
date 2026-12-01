@@ -6,7 +6,7 @@ This repository is intended for source distribution through GitHub releases, not
 
 1. Review the version in `package.json`, `src/core/version.ts`, installer defaults and release notes.
 2. Generate and review `package-lock.json` with the real registry; commit it. The initial source archive does not contain one because dependency resolution was unavailable during packaging. Until it is committed, installs are not fully reproducible.
-3. Run `npm test`, `npm run typecheck`, `npm audit`, and `npm run demo`. Resolve or document failures before publishing. Run the real OpenCode checks in the README and record which provider tests actually completed.
+3. Run `npm test`, `npm run typecheck`, `npm audit`, and `npm run demo`. Resolve or document failures before publishing. `npm audit` is advisory in CI today because current advisories come from `@opencode/plugin` transitive dependencies with no fixed upstream; list them per release so none slips in silently. Run the real OpenCode checks in the README and record which provider tests actually completed.
 4. Commit the release changes. Do not include `.opencode/`, XDG data, configuration backups or diagnostic bundles.
 
 ## Package and publish
