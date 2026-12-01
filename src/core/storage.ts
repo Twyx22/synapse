@@ -35,7 +35,7 @@ export async function projectStorage(project: string, dataHome = defaultDataHome
   return {project:root, id, base, projects, directory, legacy:join(root,'.opencode','synapse-data')};
 }
 type Location = Awaited<ReturnType<typeof projectStorage>>;
-const patterns: Record<string,RegExp> = {'':/^run_[a-f0-9-]{36}\.json$/, evolution:/^(idea_[a-f0-9-]{36}\.json|config\.json)$/, experiments:/^experiment_[a-f0-9-]{36}\.json$/, diagnostics:/^synapse\.jsonl(?:\.\d+)?$/};
+const patterns: Record<string,RegExp> = {'':/^run_[a-f0-9-]{36}\.json$/, evolution:/^(idea_[a-f0-9-]{36}\.json|config\.json)$/, experiments:/^experiment_[a-f0-9-]{36}\.json$/, diagnostics:/^synapse\.jsonl(?:\.\d+)?$/, registry:/^model_[a-f0-9]{32}\.json$/, policies:/^policy_[a-f0-9-]{36}\.json$/, memory:/^semantic_[a-f0-9-]{36}\.json$/, benchmarks:/^(bench_[a-f0-9-]{36}\.json|fixture_[a-f0-9-]{36}\.json)$/};
 async function inventory(source: string) {
   const entries: {group:string; name:string; path:string}[]=[];
   const root=await stat(source);
@@ -55,10 +55,14 @@ function validRecord(group:string,name:string,bytes:Buffer) {
   if(o?.schema!==1 || o.id!==name.slice(0,-5)) return false;
   if(group==='') return typeof o.objective==='string' && typeof o.updatedAt==='string' && Array.isArray(o.tasks)&&Array.isArray(o.events)&&Array.isArray(o.messages)&&!!o.options;
   if(group==='evolution') return typeof o.kind==='string'&&typeof o.updatedAt==='string'&&Array.isArray(o.opinions)&&Array.isArray(o.evidence)&&Array.isArray(o.revisionHistory);
+  if(group==='registry') return typeof o.label==='string'&&typeof o.agent==='string'&&!!o.tier&&!!o.useFor;
+  if(group==='policies') return typeof o.area==='string'&&typeof o.status==='string'&&Array.isArray(o.history);
+  if(group==='memory') return typeof o.topic==='string'&&typeof o.payload==='string'&&typeof o.createdAt==='string';
+  if(group==='benchmarks') return typeof o.config==='string'&&typeof o.createdAt==='string';
   return Array.isArray(o.pairs)&&Array.isArray(o.expected)&&typeof o.createdAt==='string';
 }
 async function prepare(loc:Location) {
-  for (const p of [loc.base,loc.projects,loc.directory,...['evolution','experiments','diagnostics','reports'].map(d=>join(loc.directory,d))]) await privateDir(p);
+  for (const p of [loc.base,loc.projects,loc.directory,...['evolution','experiments','diagnostics','reports','registry','policies','memory','benchmarks'].map(d=>join(loc.directory,d))]) await privateDir(p);
   const meta=join(loc.directory,'project.json');
   try { await publish(meta,JSON.stringify({schema:1,project:loc.project,id:loc.id},null,2)); }
   catch(e) { if((e as NodeJS.ErrnoException).code!=='EEXIST') throw e; const m=JSON.parse((await safeRead(meta)).toString()); if(m.schema!==1||m.id!==loc.id||m.project!==loc.project) throw new Error('Project identity mismatch'); }

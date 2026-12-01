@@ -326,7 +326,7 @@ export class OpenCodeAdapter implements AgentAdapter {
     const setupAt = Date.now();
     try {
     if(input.signal.aborted)throw new Error("Cancelled");
-    await this.setupCall(input,setupDeadline,()=>this.sessions.switchAgent({ sessionID: session.id, agent: "plan" }));
+    await this.setupCall(input,setupDeadline,()=>this.sessions.switchAgent({ sessionID: session.id, agent: input.task.routing?.agentApplied ?? "plan" }));
     // Best-effort restricted policy; the real security boundary is OpenCode's permissions.
     await this.setupCall(input,setupDeadline,()=>this.sessions.update({ sessionID: session.id, permissions: [
       { action: "edit", resource: "*", effect: "deny" },
