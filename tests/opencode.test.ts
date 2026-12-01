@@ -51,7 +51,7 @@ test("tool integration registers and executes plan, status and runs", async () =
     } }, engine);
     assert.ok(definitions.has("plan"));
     assert.ok(definitions.has("message"));
-    assert.equal(definitions.size, 25);
+    assert.equal(definitions.size, 27); // v1 set + synapse_analyze + synapse_metrics (v2 guarded tools need registry/policies/bench)
     assert.ok(definitions.has("version"));
     assert.ok(definitions.has("profile"));
     const context = { sessionID: "coordinator", signal: new AbortController().signal };

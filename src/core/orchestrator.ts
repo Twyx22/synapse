@@ -25,6 +25,9 @@ export class Synapse {
   readonly slotLimit = 8;
   private routing: { registry: ModelRegistry; mode: RouteMode; allowedAgents: string[]; maxEscalations: number } | null = null;
   /** v2 routing policy. Null (default) restores the v1.0.0 behavior exactly. */
+  routingPolicy() {
+    return { mode: this.routing?.mode ?? "disabled", allowedAgents: this.routing?.allowedAgents ?? [], maxEscalations: this.routing?.maxEscalations ?? 1, note: "disabled = exact v1.0.0 behavior; advisory recommends; adaptive/quality-first/economy-first route agents strictly inside the allowlist" };
+  }
   setRouting(registry: ModelRegistry | null, constraints?: { mode?: RouteMode; allowedAgents?: string[]; maxEscalations?: number }): void {
     this.routing = registry ? { registry, mode: constraints?.mode ?? "disabled", allowedAgents: constraints?.allowedAgents ?? [], maxEscalations: constraints?.maxEscalations ?? 1 } : null;
   }
