@@ -33,7 +33,7 @@
     "release:package": "bash scripts/package-release.sh"
   },
   "dependencies": {
-    "@opencode/plugin": "^2.3.2"
+    "@opencode/plugin": "^2.4.5"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
