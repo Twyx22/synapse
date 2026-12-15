@@ -42,6 +42,11 @@
   "engines": {
     "node": ">=22"
   },
+  "overrides": {
+    "tar": "^8.1.8",
+    "glob": "^14.0.9",
+    "minimatch": "^11.0.13"
+  },
   "keywords": [
     "opencode",
     "multi-agent",
