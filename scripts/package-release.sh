@@ -17,5 +17,8 @@ git archive --format=zip --prefix=synapse-opencode/ -o "$out/$archive" HEAD
 install -m 0755 scripts/install-synapse.sh "$out/$installer"
 cp -- "$notes" "$out/RELEASE-NOTES.md"
 (cd "$out"; sha256sum "$archive" "$installer" RELEASE-NOTES.md > SHA256SUMS.txt; sha256sum -c SHA256SUMS.txt)
-unzip -tq "$out/$archive"
+# unzip is an install-time requirement but may be absent on the packaging host (Arch ships bsdunzip).
+if command -v unzip >/dev/null; then unzip -tq "$out/$archive"
+elif command -v python3 >/dev/null; then python3 -m zipfile -t "$out/$archive"
+else echo 'No zip verifier available (unzip or python3); archive not tested.' >&2; fi
 printf 'Assets ready in %s/ (upload manually to the GitHub release).\n' "$out"
