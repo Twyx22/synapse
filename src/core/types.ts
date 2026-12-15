@@ -44,6 +44,9 @@ export interface TaskRecord extends Required<Omit<TaskSpec, "role" | "patch" | "
   toolProfile?: "lean";
   verificationEvidence?: { attempt: number; passed: boolean };
   contractEvidence?: ContractEvidence;
+  routing?: import("./router.ts").RouteTrace;
+  verificationOutcome?: import("./verification.ts").VerificationOutcome;
+  mergedFrom?: string[];
   status: TaskStatus;
   attempts: number;
   result?: string;
@@ -67,6 +70,10 @@ export interface TeamMessage {
   recipientStatusAtSend?: TaskStatus;
   fetchedBy?: Record<string, string>;
   senderAttempt?: number;
+  // v2 additions (absent on v1 messages; validated in bus.ts when present)
+  ackOf?: string;
+  priority?: "high" | "normal";
+  expiresAt?: string;
 }
 
 export interface RunEvent {
@@ -92,6 +99,11 @@ export interface RunRecord {
     maxMessages: number;
     maxEvents: number;
     sessionBudget?: number;
+    /** v2.0 additive engine knobs. Absent => exact v1.0.0 behavior (golden invariant). */
+    v2?: {
+      routing?: import("./router.ts").RouteMode;
+      budgets?: import("./budget.ts").HierarchicalBudgets;
+    };
   };
 }
 

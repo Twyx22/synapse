@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 umask 077
 
-usage() { printf '%s\n' 'Usage: bash install-synapse.sh [archive.zip] [installation-directory]' 'Default directory: ~/Downloads/synapse-opencode' 'Without an archive argument: Synapse-OpenCode-v1.0.0.zip next to this script.'; }
+usage() { printf '%s\n' 'Usage: bash install-synapse.sh [archive.zip] [installation-directory]' 'Default directory: ~/Downloads/synapse-opencode' 'Without an archive argument: Synapse-OpenCode-v2.0.0-rc.1.zip next to this script.'; }
 fail() { printf 'ERREUR : %s\n' "$*" >&2; exit 1; }
 [[ ${1:-} != --help && ${1:-} != -h ]] || { usage; exit 0; }
 (( $# <= 2 )) || { usage; exit 2; }
@@ -11,7 +11,7 @@ fail() { printf 'ERREUR : %s\n' "$*" >&2; exit 1; }
 for cmd in node npm unzip realpath flock opencode mktemp cp mv; do command -v "$cmd" >/dev/null || fail "Commande absente : $cmd"; done
 node -e 'if (+process.versions.node.split(".")[0] < 22) process.exit(1)' || fail 'Node.js 22+ requis.'
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
-ARCHIVE=$(realpath -e -- "${1:-$HERE/Synapse-OpenCode-v1.0.0.zip}") || fail 'Archive introuvable.'
+ARCHIVE=$(realpath -e -- "${1:-$HERE/Synapse-OpenCode-v2.0.0-rc.1.zip}") || fail 'Archive introuvable.'
 [[ -f "$ARCHIVE" ]] || fail 'Archive invalide.'
 DEST=${2:-$HOME/Downloads/synapse-opencode}
 [[ "$DEST" = /* && "$DEST" != / && "$DEST" != "$HOME" && ! -L "$DEST" ]] || fail 'Destination invalide ou lien symbolique.'
@@ -68,7 +68,7 @@ unzip -tq "$ARCHIVE" >/dev/null
 unzip -q "$ARCHIVE" -d "$WORK"
 STAGE="$WORK/synapse-opencode"
 [[ -f "$STAGE/scripts/health.mjs" && -f "$STAGE/package.json" && -f "$STAGE/scripts/install.mjs" && -f "$STAGE/src/core/storage.ts" ]] || fail 'Archive Synapse compatible (v0.15+) requise.'
-VERSION=$(node -e 'const p=require(process.argv[1]); if(p.name!=="synapse-opencode"||!/^\d+\.\d+\.\d+$/.test(p.version)||!p.scripts?.storage)process.exit(1);console.log(p.version)' "$STAGE/package.json")
+VERSION=$(node -e 'const p=require(process.argv[1]); if(p.name!=="synapse-opencode"||!/^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(p.version)||!p.scripts?.storage)process.exit(1);console.log(p.version)' "$STAGE/package.json")
 if [[ -e "$DEST" ]]; then
     [[ -f "$DEST/package.json" ]] || fail 'Le dossier existant ne ressemble pas à une installation Synapse.'
     node -e 'if(require(process.argv[1]).name!=="synapse-opencode")process.exit(1)' "$DEST/package.json" || fail 'Le dossier existant n’est pas Synapse.'

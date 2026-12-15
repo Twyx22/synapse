@@ -1,6 +1,6 @@
 /** Advisory prioritization only. No execution, policy changes or model calls. */
 import type { ImprovementKind, ImprovementProposal } from './evolution.ts';
-const severity:Record<ImprovementKind,number>={contract_compliance:4,recovery:4,review_quality:3,late_delivery:3,review_latency:2,coordination:2,verification:2,measurement:1,team_feedback:1};
+const severity:Record<ImprovementKind,number>={contract_compliance:4,recovery:4,review_quality:3,late_delivery:3,review_latency:2,coordination:2,verification:2,measurement:1,team_feedback:1,token_excess:3,allocation_mismatch:2,routing_miss:2,retry_overhead:3};
 export function rankBacklog(proposals: ImprovementProposal[]) {
   return proposals.filter(p=>p.status!=='rejected').map(p=>({
     id:p.id,kind:p.kind,status:p.status,sourceRunId:p.sourceRunId,

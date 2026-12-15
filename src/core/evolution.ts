@@ -12,7 +12,7 @@ import type { DiagnosticLogger } from "./diagnostics.ts";
 
 export type ProposalStatus = "candidate" | "deliberating" | "needs_evidence" | "ready_for_experiment" | "rejected";
 export type OpinionStance = "support" | "challenge" | "block" | "abstain";
-export type ImprovementKind = "recovery" | "review_quality" | "coordination" | "verification" | "measurement" | "team_feedback" | "late_delivery" | "contract_compliance" | "review_latency";
+export type ImprovementKind = "recovery" | "review_quality" | "coordination" | "verification" | "measurement" | "team_feedback" | "late_delivery" | "contract_compliance" | "review_latency" | "token_excess" | "allocation_mismatch" | "routing_miss" | "retry_overhead";
 export interface CouncilOpinion {
   role: string;
   round: number;
@@ -128,7 +128,7 @@ export class EvolutionStore {
   }
 }
 
-function findSignals(run: RunRecord): Omit<ImprovementProposal, "id" | "schema" | "status" | "createdAt" | "updatedAt" | "roundsCompleted" | "opinions" | "revisionHistory">[] {
+export function findSignals(run: RunRecord): Omit<ImprovementProposal, "id" | "schema" | "status" | "createdAt" | "updatedAt" | "roundsCompleted" | "opinions" | "revisionHistory">[] {
   const evidenceBase = { sourceRunId: run.id };
   const failed = run.tasks.filter(t => ["failed", "blocked"].includes(t.status));
   const rejected = run.events.filter(e => e.type === "task.review_rejected");
@@ -179,6 +179,33 @@ function findSignals(run: RunRecord): Omit<ImprovementProposal, "id" | "schema" 
     "Measure provider and review overhead on comparable fixtures. Keep all mandatory reviews, contracts and permissions unchanged; consider concise evidence presentation only after validation.",
     [`${timedReviews.length} single-attempt reviewed tasks: worker interval sum ${workerMs} ms, review interval sum ${reviewMs} ms; not model generation time or wall time`],
     "review interval, exact fixture correctness and required verification compliance");
+  // v2 detectors: read only observable run facts; advisory proposals, never auto-adoptions.
+  const v2 = (run as { options?: { v2?: { routing?: string; budgets?: { graph?: { maxEstimatedTokens?: number; maxSessions?: number } } } } }).options?.v2;
+  const routingEvents = run.events.filter(ev => ev.type === "routing.decision");
+  if (v2?.routing && routingEvents.length) propose("routing_miss", "Routing decisions to audit against measured reliability",
+    "Compare a run with routing recommendations and one without on identical fixtures (min 3 pairs, alternating order). Routing modes never bypass the allowlist, budgets or mandatory reviews.",
+    routingEvents.slice(0, 5).map(ev => `Task ${ev.taskId ?? "n/a"}: ${clip(ev.detail, 240)}`),
+    "verified completion rate and declared-input tokens per completed task with/without routing");
+  const retryEvents = run.events.filter(ev => ev.type === "task.started");
+  const byTask = new Map<string, number>();
+  for (const ev of retryEvents) byTask.set(ev.taskId ?? "", (byTask.get(ev.taskId ?? "") ?? 0) + 1);
+  const multi = [...byTask.values()].filter(n => n >= 2);
+  if (multi.length >= Math.max(2, Math.ceil(run.tasks.length / 2))) propose("retry_overhead", "Reduce avoidable retry churn",
+    "Classify first-attempt failures by source; compare precise preflight evidence versus generic retry on a fixed corpus. Retry ceilings and reviews stay mandatory.",
+    [...byTask.entries()].filter(([, n]) => n >= 2).slice(0, 5).map(([tid, n]) => `Task ${tid}: started ${n} times`),
+    "first-attempt success rate and attempts per verified task");
+  const taskFails = run.tasks.filter(t => t.status === "failed");
+  if (taskFails.length >= 3 && run.tasks.length >= 5) propose("allocation_mismatch", "Rebalance agent allocation for failing tasks",
+    "Analyze width, autonomy and review density versus failure distribution; compare a rebalanced allocation against the original on identical fixtures. No permission or review weakening.",
+    taskFails.slice(0, 5).map(t => `Task ${t.id}: ${clip(t.error ?? "failure", 200)}`),
+    "verified completion per session and attempts per verified task");
+  if (v2?.budgets?.graph?.maxEstimatedTokens !== undefined && run.events.some(ev => ev.type === "run.finished") && run.status === "completed") {
+    // Token totals need the ledger; the proposal asks for the measurement, never claims the number.
+    propose("token_excess", "Reconcile declared token budget with observed usage",
+      "Attach the cost-ledger summary to the budget report (synapse_budget) and compare reserved versus observed totals on identical workloads.",
+    [`Run ${run.id} declared a maxEstimatedTokens limit; reconciliation needs the durable ledger`],
+    "declared-input tokens per completed task against the ledger, with missing coverage flagged");
+  }
   if (!proposals.length && run.tasks.length) propose("measurement", "Expand evidence-based scheduling measurements",
     "Track comparable latency, resource and quality measurements, then benchmark one adaptive scheduling policy against the baseline.",
     [`Run ${run.id}: status=${run.status}, tasks=${run.tasks.length}, messages=${run.messages.length}; no anomalous event detected`],

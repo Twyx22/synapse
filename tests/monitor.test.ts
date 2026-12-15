@@ -81,7 +81,7 @@ test("runtime version and profile tools, profile restricted to coordinator",asyn
     const defs=new Map<string,ToolDef>();
     await registerTools({transform:async fn=>fn({namespace:()=>{},add:def=>{defs.set(def.name,def);}})},f.engine,undefined,undefined,id=>id==="worker");
     const ctx={sessionID:"coordinator",signal:new AbortController().signal};
-    assert.equal(JSON.parse((await defs.get("version")!.execute({},ctx)).content).version,"1.0.0");
+    assert.equal(JSON.parse((await defs.get("version")!.execute({},ctx)).content).version,"2.0.0-rc.1");
     assert.equal(JSON.parse((await defs.get("profile")!.execute({runId:f.run.id},ctx)).content).runId,f.run.id);
     await assert.rejects(defs.get("profile")!.execute({runId:f.run.id},{...ctx,sessionID:"worker"}));
   }finally{await f.logger.flush();await f.cleanup();}

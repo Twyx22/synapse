@@ -7,6 +7,17 @@ import { teamProfiles, teamAdvice } from "../core/team.ts";
 import { rankBacklog } from "../core/backlog.ts";
 import { retrospective } from "../core/retrospective.ts";
 import { ExperimentStore } from "../core/experiments.ts";
+import { analyzePlan, mergeCandidates } from "../core/advisor.ts";
+import { allocate } from "../core/allocation.ts";
+import { estimateGraph, reconcile } from "../core/budget.ts";
+import { ROUTE_MODES, type RouteMode } from "../core/router.ts";
+import { POLICY_AREAS, type PolicyArea } from "../core/policy.ts";
+import { efficiencyMetrics } from "../core/metrics.ts";
+import { BENCH_CATEGORIES, type BenchConfig } from "../core/bench.ts";
+import type { ModelRegistry } from "../core/registry.ts";
+import { MIN_SAMPLES as MIN_SAMPLES_REGISTRY } from "../core/registry.ts";
+import type { PolicyStore } from "../core/policy.ts";
+import type { BenchStore } from "../core/bench.ts";
 import { VERSION } from "../core/version.ts";
 import { inspectRun } from "../core/monitor.ts";
 import { searchMemory } from "../core/memory.ts";
@@ -30,7 +41,8 @@ const tool = (name: string, description: string, input: Record<string, unknown>,
   ({ name, description, input, execute, options: { namespace: "synapse", codemode: false } });
 const reply = (result: unknown) => ({ content: JSON.stringify(result, null, 2) });
 
-export async function registerTools(api: ToolAPI, engine: Synapse, evolution?: EvolutionCouncil, diagnostics?: DiagnosticReports, isRestricted: (id: string) => boolean = () => false, submit?: (sessionID: string, text: unknown) => unknown, submitReview?: (sessionID: string, approved: unknown, reason: unknown) => unknown, storageStatus?: () => Promise<unknown>, coordinatorUsage?: (sessionID:string)=>Promise<unknown>) {
+export async function registerTools(api: ToolAPI, engine: Synapse, evolution?: EvolutionCouncil, diagnostics?: DiagnosticReports, isRestricted: (id: string) => boolean = () => false, submit?: (sessionID: string, text: unknown) => unknown, submitReview?: (sessionID: string, approved: unknown, reason: unknown) => unknown, storageStatus?: () => Promise<unknown>, coordinatorUsage?: (sessionID:string)=>Promise<unknown>,
+  v2?: { registry?: ModelRegistry; policies?: PolicyStore; bench?: BenchStore }) {
   const restricted = (id: string) => !!engine.actor(id) || isRestricted(id);
   const experiments = new ExperimentStore(engine.store);
   await api.transform(editor => {
@@ -119,9 +131,22 @@ export async function registerTools(api: ToolAPI, engine: Synapse, evolution?: E
             timeoutSeconds: { type: "integer", minimum: 10, maximum: 1800, description: "Session deadline for prompt/wait/context; default 600 seconds" },
             patch: requiredObject({ baseCommit: string("Full Git commit SHA"), paths: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 32 } }, ["baseCommit", "paths"]), maxAttempts: { type: "integer", minimum: 1, maximum: 3 } }, ["id", "title", "instruction"]),
         },
+        v2: {
+          routing: { type: "string", enum: ROUTE_MODES, description: "v2 routing mode for this graph only (default: engine policy; absent = v1 behavior)" },
+          budgets: requiredObject({ graph: requiredObject({
+            maxSessions: { type: "integer", minimum: 1, maximum: 576, description: "Hard admission cap on sessions (estimate-checked)" },
+            maxAgents: { type: "integer", minimum: 1, maximum: 128, description: "Cap on review-bearing tasks" },
+            maxAttemptsTotal: { type: "integer", minimum: 1, maximum: 192, description: "Cap on summed attempt ceilings" },
+            maxEstimatedTokens: { type: "integer", minimum: 1000, description: "Advisory token reservation; reconciled after the run" },
+            maxEstimatedCostUsd: { type: "number", minimum: 0, description: "Advisory cost ceiling declared by the user" },
+            wallTimeSeconds: { type: "integer", minimum: 1 }
+          }, []) }, []),
+        },
       }, ["objective", "tasks"]), async (args, context) => {
         if (restricted(context.sessionID)) throw new SynapseError("Worker sessions cannot create nested runs");
-        const record = await engine.plan(args.objective as string, args.tasks as TaskSpec[], args.concurrency ?? 2, args.sessionBudget);
+        const v2 = (args as { v2?: { routing?: RouteMode; budgets?: unknown } }).v2;
+        const record = await engine.plan(args.objective as string, args.tasks as TaskSpec[], args.concurrency ?? 2, args.sessionBudget,
+          v2 ? { ...(v2.routing ? { routing: v2.routing } : {}), ...(v2.budgets ? { budgets: v2.budgets as never } : {}) } : undefined);
         return reply({ runId: record.id, status: record.status, executionEnvelope: leanAdvice(record), tasks: record.tasks.map(t => ({ id: t.id, role: t.role, deps: t.dependsOn, contract: t.contract, timeoutSeconds: t.timeoutSeconds, toolProfile: t.toolProfile })) });
       }));
     editor.add(tool("execute", "Execute a previously planned task graph; waits for completion. Call only when user authorized work and costs.",
@@ -246,6 +271,97 @@ export async function registerTools(api: ToolAPI, engine: Synapse, evolution?: E
       requiredObject({ runId: string("Run ID"), taskId: string("Patch task ID") }, ["runId", "taskId"]), async (args, context) => {
         if (restricted(context.sessionID)) throw new SynapseError("Contribution inspection is coordinator-only");
         return reply(reviewedContribution(await engine.get(args.runId), args.taskId));
+      }));
+    // ---- v2.0.0-rc.1 engines (coordinator-only; absent registry/policies/bench => tools not listed) ----
+    editor.add(tool("analyze", "v2: characterize a plan before executing it (estimated dimensions, strategy options, too-small detection, allocation warnings). Advisory; no sessions are created.",
+      requiredObject({ objective: string("Objective"), tasks: { type: "array", minItems: 1, maxItems: 64, items: requiredObject({ id: string("Task id"), title: string("Title"), instruction: string("Instruction"), dependsOn: { type: "array", items: { type: "string" } }, review: { type: "boolean" }, maxAttempts: { type: "integer", minimum: 1, maximum: 3 } }, ["id", "title", "instruction"]) }, maxAgents: { type: "integer", minimum: 1 }, maxConcurrency: { type: "integer", minimum: 1 }, sessionBudget: { type: "integer", minimum: 1 } }, ["objective", "tasks"]), async (args, context) => {
+        if (restricted(context.sessionID)) throw new SynapseError("Analysis is coordinator-only");
+        const tasks = args.tasks as never[];
+        const analysis = analyzePlan(args.objective as string, tasks as never);
+        const plan = allocate(tasks as never, analysis.taskSignals, { maxAgents: args.maxAgents, maxConcurrency: args.maxConcurrency, sessionBudget: args.sessionBudget });
+        return reply({ analysis, allocation: { totalAgents: plan.totalAgents, mergeCandidates: plan.mergeCandidates, warnings: plan.warnings, agents: plan.agents.slice(0, 16) }, note: "all dimensions are lexical estimates, not measurements" });
+      }));
+    if (v2?.registry) {
+      const registry = v2.registry;
+      editor.add(tool("models", "v2: list declared model profiles with observed reliability (null below MIN_SAMPLES); declare user-verified facts only.",
+        requiredObject({ action: { type: "string", enum: ["list", "declare"] }, profileId: string("Profile id for declare"), agent: string("OpenCode agent profile to route to"), tier: { type: "string", enum: ["economy", "standard", "reasoning"] }, maxComplexity: { type: "string", enum: ["trivial", "simple", "moderate", "complex"] }, providerId: string("Declared provider id"), modelId: string("Declared model id"), inputUsdPerMTok: { type: "number", minimum: 0 }, outputUsdPerMTok: { type: "number", minimum: 0 } }, ["action"]), async (args, context) => {
+          if (restricted(context.sessionID)) throw new SynapseError("Model registry is coordinator-only");
+          if (args.action === "list") return reply({ profiles: await registry.list(), minSamples: MIN_SAMPLES_REGISTRY });
+          const profileId = args.profileId as string;
+          if (!profileId || !args.agent || !args.tier) throw new SynapseError("declare requires profileId, agent, tier");
+          const declared: Record<string, unknown> = { declaredAt: new Date().toISOString() };
+          if (args.providerId) declared.providerId = args.providerId;
+          if (args.modelId) declared.modelId = args.modelId;
+          if (args.inputUsdPerMTok !== undefined || args.outputUsdPerMTok !== undefined) declared.pricing = { ...(args.inputUsdPerMTok !== undefined ? { inputUsdPerMTok: args.inputUsdPerMTok } : {}), ...(args.outputUsdPerMTok !== undefined ? { outputUsdPerMTok: args.outputUsdPerMTok } : {}) };
+          const profile = await registry.upsertDeclared(profileId, { agent: args.agent as string, tier: args.tier as never, useFor: { ...(args.maxComplexity ? { maxComplexity: args.maxComplexity as never } : {}) }, declared: declared as never });
+          return reply({ profile, declaredProvenance: profile.declared?.provenance ?? "declared" });
+        }));
+      editor.add(tool("route", "v2: read or set the engine-wide routing policy (modes disabled|advisory|adaptive|quality-first|economy-first; default disabled = exact v1 behavior). A decision switches agents only inside the allowlist; the user-pinned agent always wins; reliability stats are consulted only with enough samples.",
+        requiredObject({ action: { type: "string", enum: ["get", "set"] }, mode: { type: "string", enum: ROUTE_MODES }, allowedAgents: { type: "array", items: { type: "string" }, maxItems: 16 }, maxEscalations: { type: "integer", minimum: 0, maximum: 2 } }, ["action"]), async (args, context) => {
+          if (restricted(context.sessionID)) throw new SynapseError("Routing policy is coordinator-only");
+          if (args.action === "get" || !args.mode) return reply(engine.routingPolicy());
+          engine.setRouting(registry, { mode: args.mode as RouteMode, allowedAgents: (args.allowedAgents as string[]) ?? [], maxEscalations: args.maxEscalations });
+          return reply(engine.routingPolicy());
+        }));
+      editor.add(tool("budget", "v2: report declared budgets and the admission estimate for a run (all estimates labelled). Zero usage is never treated as free.",
+        requiredObject({ runId: string("Run ID") }, ["runId"]), async (args, context) => {
+          if (restricted(context.sessionID)) throw new SynapseError("Budget report is coordinator-only");
+          const run = await engine.get(args.runId as string);
+          const budgets = run.options.v2?.budgets ?? {};
+          const estimate = estimateGraph(budgets as never, run.tasks);
+          return reply({ declared: run.options.v2?.budgets ?? null, estimate, compliance: "unknown until ledger reconciliation; run synapse_metrics after completion", warning: "local ceilings guide admission only; the provider may still charge for sessions it already started" });
+        }));
+    }
+    if (v2?.policies) {
+      editor.add(tool("policy", "v2: candidate orchestration policies with explicit lifecycle (create|list|transition|rollback). Activation requires an explicit confirmatory user action; payloads cannot weaken reviews or permissions.",
+        requiredObject({ action: { type: "string", enum: ["create", "list", "transition", "rollback"] }, area: { type: "string", enum: POLICY_AREAS }, title: string("Policy title"), candidate: { type: "object", description: "Payload (e.g. {mode, allowedAgents, concurrency}) that must not weaken invariants" }, policyId: string("Policy id for transition/rollback"), to: { type: "string", enum: ["experimental", "approved", "retired"] }, confirmedBy: string("Explicit confirmatory user identity (required for approved)") }, ["action"]), async (args, context) => {
+          if (restricted(context.sessionID)) throw new SynapseError("Policies are coordinator-only");
+          const storeP = v2.policies as PolicyStore;
+          if (args.action === "create") {
+            const rec = await storeP.create({ area: args.area as PolicyArea, title: args.title as string, candidate: (args.candidate ?? {}) as never, baseline: {}, invariants: [], protocol: { criteria: ["compare against baseline on identical fixtures", "min 3 valid pairs for gains"] }, metricsExpected: ["verified_success_rate", "tokens_per_successful_task"] });
+            return reply(rec);
+          }
+          if (args.action === "transition") {
+            if (!args.policyId || !args.to) throw new SynapseError("transition requires policyId and to");
+            return reply(await storeP.transition(args.policyId as string, args.to as never, { confirmedBy: args.confirmedBy as string | undefined }));
+          }
+          if (args.action === "rollback") {
+            if (!args.policyId) throw new SynapseError("rollback requires policyId");
+            return reply(await storeP.rollback(args.policyId as string));
+          }
+          return reply({ policies: await storeP.list(), areas: POLICY_AREAS, warning: "candidate policies stay advisory until compared to the baseline and explicitly activated" });
+        }));
+    }
+    if (v2?.bench) {
+      editor.add(tool("benchmark", "v2: benchmark framework - create a fixture, build the A-E protocol, or compare measured runs. Configs A/B/C run outside Synapse and stay explicitly not_measured here.",
+        requiredObject({ action: { type: "string", enum: ["fixture", "protocol", "compare"] }, category: { type: "string", enum: BENCH_CATEGORIES }, instruction: string("Fixture instruction"), expected: string("Exact expected output when deterministic"), fixtureId: string("Fixture id for protocol"), runs: { type: "object", description: "Map config->runId for measured configs only (D_synapse_v2_fixed, E_synapse_v2_adaptive)" }, inputTokens: { type: "integer", minimum: 0 }, outputTokens: { type: "integer", minimum: 0 }, costUsd: { type: "number", minimum: 0 } }, ["action"]), async (args, context) => {
+          if (restricted(context.sessionID)) throw new SynapseError("Benchmarks are coordinator-only");
+          const bench = v2.bench as BenchStore;
+          if (args.action === "fixture") return reply(await bench.saveFixture({ category: args.category as never, instruction: args.instruction as string, files: [], ...(args.expected ? { expected: args.expected } : {}) }));
+          if (args.action === "protocol") {
+            const fixtures = (await bench.list()).filter(f => (f as { id?: string }).id?.startsWith("fixture_")) as { id: string }[];
+            const fixture = fixtures.find(f => f.id === args.fixtureId) as never;
+            if (!fixture) throw new SynapseError(`Unknown fixture: ${args.fixtureId ?? "(none given)"}`);
+            return reply(await bench.buildProtocol(fixture));
+          }
+          const map = (args.runs ?? {}) as Record<string, string>;
+          const pairs: Record<string, { run: Awaited<ReturnType<typeof engine.get>>; usage?: { inputTokens?: number; outputTokens?: number; costUsd?: number; provenance: "observed" | "estimate" | "unavailable" } }> = {};
+          for (const [config, runId] of Object.entries(map)) {
+            const run = await engine.get(String(runId));
+            if (!run) throw new SynapseError(`Unknown run ${runId}`);
+            const withUsage: (typeof pairs)[string] = { run };
+            if (args.inputTokens !== undefined || args.outputTokens !== undefined || args.costUsd !== undefined)
+              withUsage.usage = { provenance: "estimate", ...(args.inputTokens !== undefined ? { inputTokens: args.inputTokens } : {}), ...(args.outputTokens !== undefined ? { outputTokens: args.outputTokens } : {}), ...(args.costUsd !== undefined ? { costUsd: args.costUsd } : {}) };
+            pairs[config as BenchConfig] = withUsage;
+          }
+          return reply(await bench.compare(undefined as never, pairs));
+        }));
+    }
+    editor.add(tool("metrics", "v2: efficiency metrics for a finished run (verified success rate, tokens/cost per successful task, retry overhead, escalation rate...). Unknown data stays null; provenance per metric.",
+      requiredObject({ runId: string("Run ID") }, ["runId"]), async (args, context) => {
+        if (restricted(context.sessionID)) throw new SynapseError("Metrics are coordinator-only");
+        const run = await engine.get(args.runId as string);
+        return reply({ metrics: efficiencyMetrics({ run }) });
       }));
     editor.add(tool("stop", "Cancel an active Synapse run and interrupt known worker sessions.",
       requiredObject({ runId: string("Run identifier") }, ["runId"]), async (args, context) => {

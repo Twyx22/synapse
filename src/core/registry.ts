@@ -1,0 +1,118 @@
+import { createHash } from "node:crypto";
+import { mkdir, readdir, readFile, writeFile, rename, unlink } from "node:fs/promises";
+import { join } from "node:path";
+
+/**
+ * Durable model registry. DECLARED data comes from the user (pricing, context
+ * window, capabilities) and is never fabricated. OBSERVED data comes from local
+ * run accounting and is only published as a rate once `minSamples` is reached —
+ * below that, values stay explicitly unknown.
+ */
+export const MIN_SAMPLES = 5;
+
+export interface ObservedStats {
+  attempts: number;
+  successes: number;
+  failures: number;
+  avgWallMs?: number;
+  inputTokens?: number;
+  outputTokens?: number;
+  provenance: "observed" | "estimate";
+  lastAt: string;
+}
+
+export interface ModelProfile {
+  schema: 1;
+  id: string;                    // profile id, user-chosen
+  agent: string;                 // OpenCode agent this profile routes to (must exist in the user config)
+  tier: "economy" | "standard" | "reasoning";
+  useFor: {                      // declared applicability, user-authored
+    maxComplexity?: "trivial" | "simple" | "moderate" | "complex";
+    maxUncertainty?: "low" | "medium" | "high";
+    needsDeterministicOnly?: boolean;
+  };
+  declared?: {                   // host-declared facts, only when the user provides them
+    provenance: "declared";
+    providerId?: string;
+    modelId?: string;
+    contextWindow?: number;
+    pricing?: { inputUsdPerMTok?: number; outputUsdPerMTok?: number };
+    declaredAt: string;
+  };
+  observed?: ObservedStats;
+}
+
+export interface Reliability {
+  value: number | null;          // null = unknown (below MIN_SAMPLES)
+  attempts: number;
+  provenance: "observed" | "unknown";
+}
+
+const TIER_RANK: Record<ModelProfile["tier"], number> = { economy: 0, standard: 1, reasoning: 2 };
+
+const safeId = (profileId: string) => createHash("sha256").update(profileId).digest("hex").slice(0, 32);
+
+export function reliabilityOf(profile: ModelProfile): Reliability {
+  const obs = profile.observed;
+  if (!obs || obs.attempts < MIN_SAMPLES) return { value: null, attempts: obs?.attempts ?? 0, provenance: "unknown" };
+  return { value: obs.successes / obs.attempts, attempts: obs.attempts, provenance: "observed" };
+}
+
+export class ModelRegistry {
+  private dir: string;
+  constructor(dir: string) { this.dir = dir; void mkdir(dir, { recursive: true, mode: 0o700 }).catch(() => {}); }
+
+  private path(profileId: string): string { return join(this.dir, `model_${safeId(profileId)}.json`); }
+
+  async list(): Promise<ModelProfile[]> {
+    let names: string[] = [];
+    try { names = await readdir(this.dir); } catch { return []; }
+    const out: ModelProfile[] = [];
+    for (const name of names.filter(n => n.startsWith("model_") && n.endsWith(".json")).sort()) {
+      try { out.push(JSON.parse(await readFile(join(this.dir, name), "utf8"))); } catch { /* unreadable entry stays unlisted */ }
+    }
+    return out;
+  }
+
+  async get(profileId: string): Promise<ModelProfile | undefined> {
+    try { return JSON.parse(await readFile(this.path(profileId), "utf8")); } catch { return undefined; }
+  }
+
+  /** DECLARED data is written only through this user-driven upsert. */
+  async upsertDeclared(profileId: string, patch: Omit<ModelProfile, "schema" | "id" | "observed"> & { declared?: Partial<ModelProfile["declared"]> }): Promise<ModelProfile> {
+    const existing = await this.get(profileId);
+    const next: ModelProfile = {
+      schema: 1, id: profileId,
+      agent: patch.agent, tier: patch.tier, useFor: patch.useFor,
+      ...(patch.declared || existing?.declared ? {
+        declared: { provenance: "declared", ...existing?.declared, ...patch.declared, declaredAt: patch.declared?.declaredAt ?? existing?.declared?.declaredAt ?? new Date().toISOString() },
+      } : {}),
+      ...(existing?.observed ? { observed: existing.observed } : {}),
+    };
+    await this.write(next);
+    return next;
+  }
+
+  async recordObservation(profileId: string, reading: { success: boolean; wallMs?: number; inputTokens?: number; outputTokens?: number; provenance?: ObservedStats["provenance"] }): Promise<void> {
+    const profile = await this.get(profileId);
+    if (!profile) return; // observations only attached to declared profiles — no phantom models
+    const o: ObservedStats = profile.observed ?? { attempts: 0, successes: 0, failures: 0, provenance: "observed", lastAt: "" };
+    o.attempts += 1;
+    if (reading.success) o.successes += 1; else o.failures += 1;
+    if (reading.wallMs !== undefined) o.avgWallMs = o.avgWallMs === undefined ? reading.wallMs : Math.round((o.avgWallMs + reading.wallMs) / 2);
+    if (reading.inputTokens !== undefined) o.inputTokens = (o.inputTokens ?? 0) + reading.inputTokens;
+    if (reading.outputTokens !== undefined) o.outputTokens = (o.outputTokens ?? 0) + reading.outputTokens;
+    o.provenance = reading.provenance ?? "observed";
+    o.lastAt = new Date().toISOString();
+    await this.write({ ...profile, observed: o });
+  }
+
+  private async write(profile: ModelProfile): Promise<void> {
+    const file = this.path(profile.id);
+    const tmp = `${file}.${Date.now()}.tmp`;
+    try {
+      await writeFile(tmp, JSON.stringify(profile, null, 2), { flag: "wx", mode: 0o600 });
+      await rename(tmp, file);
+    } finally { await unlink(tmp).catch(() => {}); }
+  }
+}

@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 cd -- "$(git rev-parse --show-toplevel)"
 version=$(node -p 'require("./package.json").version')
-[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Expected a stable semantic version.' >&2; exit 1; }
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo 'Expected a semantic version (prerelease allowed).' >&2; exit 1; }
 [[ -z $(git status --porcelain --untracked-files=normal) ]] || { echo 'Commit changes before packaging.' >&2; exit 1; }
 notes="release/v${version}.md"
 [[ -f $notes ]] || { echo "Missing $notes" >&2; exit 1; }
