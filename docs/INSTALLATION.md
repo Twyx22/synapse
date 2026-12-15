@@ -4,13 +4,17 @@ Synapse is a local OpenCode V2 server plugin, not a standalone model provider. I
 
 ## Release installer (Linux)
 
-Download `Synapse-OpenCode-v2.0.0-rc.1.zip`, `install-synapse-v2.0.0-rc.1.sh`, `RELEASE-NOTES.md` and `SHA256SUMS.txt` from the same release. Check the archive and script with `sha256sum -c SHA256SUMS.txt` (the checksum file also covers the release notes). Finish active work and close all OpenCode clients. Then run:
+One line, as your normal user (not root):
 
 ```sh
-bash install-synapse-v2.0.0-rc.1.sh Synapse-OpenCode-v2.0.0-rc.1.zip
+curl -fsSL https://raw.githubusercontent.com/Twyx22/synapse/main/install.sh | bash
 ```
 
-An optional second argument is an absolute destination; the default is `~/.local/share/synapse-opencode` (or `$XDG_DATA_HOME/synapse-opencode` when set). The parent must exist. The installer needs Node.js 22+, npm, unzip, realpath, flock and OpenCode, and must not run as root. It confirms before stopping the service. It refuses non-Synapse destinations, ambiguous configuration, and outstanding locks in the target store.
+`install.sh` downloads `Synapse-OpenCode-v2.0.0-rc.1.zip` and `SHA256SUMS.txt` from the release, verifies the archive checksum, extracts it and runs the bundled installer. Pin a release with `SYNAPSE_VERSION=x.y.z` when you do not want the latest. Finish active work and close all OpenCode clients first.
+
+An optional second argument is an absolute destination; the default is `~/.local/share/synapse-opencode` (or `$XDG_DATA_HOME/synapse-opencode` when set). The parent must exist. The installer needs Node.js 22+, npm, curl, realpath, flock and OpenCode, and a zip extractor (`unzip`, `bsdunzip` or `python3`).
+
+Manual equivalent, if you prefer not to pipe a script into bash: download the ZIP and `SHA256SUMS.txt` from the same release, run `sha256sum -c SHA256SUMS.txt`, extract the ZIP, then run `bash synapse-opencode/scripts/install-synapse.sh Synapse-OpenCode-v2.0.0-rc.1.zip`.
 
 Staging directories, backups and the install lock live in `~/.local/state/synapse/` (or `$XDG_STATE_HOME/synapse/`), never beside the destination. Backups and staging are retained there for inspection, even on success.
 

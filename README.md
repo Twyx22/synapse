@@ -45,13 +45,15 @@ npm run doctor  -- --project /absolute/path/to/project
 
 ## Install from a release (Linux)
 
-Download the versioned ZIP, matching installer and `SHA256SUMS.txt` from [Releases](https://github.com/Twyx22/synapse/releases), verify the checksums, finish active runs and close OpenCode, then run as your normal user (not root):
+One line, as your normal user (not root):
 
 ```sh
-bash install-synapse-v2.0.0-rc.1.sh Synapse-OpenCode-v2.0.0-rc.1.zip
+curl -fsSL https://raw.githubusercontent.com/Twyx22/synapse/main/install.sh | bash
 ```
 
-The default destination is `~/.local/share/synapse-opencode`; pass an absolute path as a second argument to override it. Staging, backups and the install lock are written to `~/.local/state/synapse/`. Keep the installation path stable between upgrades. The installer backs up the old installation and configuration; [installation and rollback](docs/INSTALLATION.md) covers the details and the manual rollback procedure.
+It downloads the release archive, verifies it against the published `SHA256SUMS.txt`, and runs the bundled installer. Pin a release with `SYNAPSE_VERSION=x.y.z`. The default destination is `~/.local/share/synapse-opencode`; pass an absolute path as a second argument to override it. Staging, backups and the install lock are written to `~/.local/state/synapse/`.
+
+Finish active runs and close OpenCode first. Keep the installation path stable between upgrades. The installer backs up the old installation and configuration; [installation and rollback](docs/INSTALLATION.md) covers the details and the manual rollback procedure.
 
 ## First run
 

@@ -12,13 +12,14 @@ grep -Fq "Synapse-OpenCode-v${version}.zip" scripts/install-synapse.sh || { echo
 out=release-assets
 mkdir -p "$out"
 archive="Synapse-OpenCode-v${version}.zip"
-installer="install-synapse-v${version}.sh"
 git archive --format=zip --prefix=synapse-opencode/ -o "$out/$archive" HEAD
-install -m 0755 scripts/install-synapse.sh "$out/$installer"
-cp -- "$notes" "$out/RELEASE-NOTES.md"
-(cd "$out"; sha256sum "$archive" "$installer" RELEASE-NOTES.md > SHA256SUMS.txt; sha256sum -c SHA256SUMS.txt)
-# unzip is an install-time requirement but may be absent on the packaging host (Arch ships bsdunzip).
+install -m 0755 install.sh "$out/install.sh"
+(cd "$out"; sha256sum "$archive" install.sh > SHA256SUMS.txt; sha256sum -c SHA256SUMS.txt)
+# unzip may be absent on the packaging host (Arch ships bsdunzip); python3's zipfile is the fallback.
 if command -v unzip >/dev/null; then unzip -tq "$out/$archive"
+elif command -v bsdunzip >/dev/null; then bsdunzip -tq "$out/$archive"
 elif command -v python3 >/dev/null; then python3 -m zipfile -t "$out/$archive"
-else echo 'No zip verifier available (unzip or python3); archive not tested.' >&2; fi
-printf 'Assets ready in %s/ (upload manually to the GitHub release).\n' "$out"
+else echo 'No zip verifier available (unzip, bsdunzip or python3); archive not tested.' >&2; fi
+printf '\nAssets ready in %s/ :\n  %s\n  install.sh\n  SHA256SUMS.txt\n\n' "$out" "$archive"
+printf 'Release notes for the GitHub release body: %s\n' "$notes"
+printf 'One-liner: curl -fsSL https://raw.githubusercontent.com/Twyx22/synapse/main/install.sh | bash\n'

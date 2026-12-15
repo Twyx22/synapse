@@ -8,7 +8,14 @@ fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 [[ ${1:-} != --help && ${1:-} != -h ]] || { usage; exit 0; }
 (( $# <= 2 )) || { usage; exit 2; }
 (( EUID != 0 )) || fail 'Do not run with sudo/root.'
-for cmd in node npm unzip realpath flock opencode mktemp cp mv; do command -v "$cmd" >/dev/null || fail "Missing command: $cmd"; done
+for cmd in node npm realpath flock opencode mktemp cp mv curl sha256sum; do command -v "$cmd" >/dev/null || fail "Missing command: $cmd"; done
+# unzip may be absent (Arch ships bsdunzip); python3's zipfile is the last resort.
+if   command -v unzip    >/dev/null 2>&1; then ZIPTOOL=unzip
+elif command -v bsdunzip >/dev/null 2>&1; then ZIPTOOL=bsdunzip
+elif command -v python3  >/dev/null 2>&1; then ZIPTOOL=python3
+else fail 'No zip extractor available (unzip, bsdunzip or python3).'; fi
+zip_test()    { if [[ $ZIPTOOL == python3 ]]; then python3 -m zipfile -t "$1"; else "$ZIPTOOL" -tq "$1"; fi; }
+zip_extract() { if [[ $ZIPTOOL == python3 ]]; then python3 -m zipfile -e "$1" "$2"; else "$ZIPTOOL" -q "$1" -d "$2"; fi; }
 node -e 'if (+process.versions.node.split(".")[0] < 22) process.exit(1)' || fail 'Node.js 22+ required.'
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 ARCHIVE=$(realpath -e -- "${1:-$HERE/Synapse-OpenCode-v2.0.0-rc.1.zip}") || fail 'Archive not found.'
@@ -64,11 +71,18 @@ trap 'exit 143' TERM
 
 printf 'Archive: %s\nDestination: %s\n' "$ARCHIVE" "$DEST"
 printf 'Finish active missions and close OpenCode before continuing.\n'
-read -r -p 'Confirm installation and service stop [y/N] : ' answer
+# Never read the prompt from stdin: install.sh may be piped from curl.
+if [[ -t 0 ]]; then
+    read -r -p 'Confirm installation and service stop [y/N] : ' answer
+elif [[ -r /dev/tty ]]; then
+    read -r -p 'Confirm installation and service stop [y/N] : ' answer </dev/tty
+else
+    fail 'No terminal available for the confirmation prompt; run interactively.'
+fi
 [[ "$answer" == y || "$answer" == yes ]] || fail 'Installation cancelled.'
 # Use only archives obtained from the official Synapse GitHub release.
-unzip -tq "$ARCHIVE" >/dev/null
-unzip -q "$ARCHIVE" -d "$WORK"
+zip_test "$ARCHIVE" >/dev/null
+zip_extract "$ARCHIVE" "$WORK"
 STAGE="$WORK/synapse-opencode"
 [[ -f "$STAGE/scripts/health.mjs" && -f "$STAGE/package.json" && -f "$STAGE/scripts/install.mjs" && -f "$STAGE/src/core/storage.ts" ]] || fail 'Compatible Synapse archive (v0.15+) required.'
 VERSION=$(node -e 'const p=require(process.argv[1]); if(p.name!=="synapse-opencode"||!/^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(p.version)||!p.scripts?.storage)process.exit(1);console.log(p.version)' "$STAGE/package.json")

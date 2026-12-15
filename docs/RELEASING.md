@@ -15,7 +15,7 @@ This repository is intended for source distribution through GitHub releases, not
 bash scripts/package-release.sh
 ```
 
-The script packages committed files only and writes the source ZIP, matching installer, release notes and SHA-256 manifest to `release-assets/`. Check the output and verify the checksums. The `Release assets` workflow requires a committed lockfile, runs equivalent checks for a version tag and uploads a workflow artifact; it does not publish a GitHub release automatically.
+The script packages committed files only and writes three assets to `release-assets/` : the source ZIP, `install.sh` and the SHA-256 manifest. It also prints the one-liner for the release body. Check the output and verify the checksums. The `Release assets` workflow requires a committed lockfile, runs equivalent checks for a version tag and uploads a workflow artifact; it does not publish a GitHub release automatically.
 
 Create the tag and push it when ready (example for this version):
 
@@ -24,4 +24,10 @@ git tag -a v2.0.0-rc.1 -m 'Synapse v2.0.0-rc.1'
 git push origin v2.0.0-rc.1
 ```
 
-In GitHub, open Releases → Draft a new release, select the tag, use `release/v2.0.0-rc.1.md` as the description and attach the versioned ZIP, installer and checksum manifest (plus `RELEASE-NOTES.md`, which is covered by that manifest). Review the draft before publishing. Mark as a pre-release if the remaining production qualification checks are not complete. The tag archives provided automatically by GitHub are not the versioned installer bundle.
+In GitHub, open Releases → Draft a new release, select the tag and use `release/v2.0.0-rc.1.md` as the body, preceded by the install one-liner. Attach the three assets from `release-assets/`. Review the draft before publishing. Mark as a pre-release if the remaining production qualification checks are not complete. The tag archives provided automatically by GitHub are not the installer bundle.
+
+The one-liner installs the latest release, so it stays valid across versions:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Twyx22/synapse/main/install.sh | bash
+```
