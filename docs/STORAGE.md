@@ -26,7 +26,7 @@ The project identity comes from its `realpath`, not the Git name: an alternative
 To replace an older installation, first finish runs and stop OpenCode, extract the new archive to a **different** directory, then run from that new directory:
 
 ```bash
-OLD="$HOME/Downloads/synapse-opencode"
+OLD="$HOME/.local/share/synapse-opencode"   # your existing install path
 npm run storage -- doctor --project "$OLD"
 npm run storage -- migrate --project "$OLD"
 npm run storage -- doctor --project "$OLD"

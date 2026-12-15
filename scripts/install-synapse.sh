@@ -1,33 +1,36 @@
 #!/usr/bin/env bash
-# Synapse installer for v1.0.0 and subsequent compatible ZIP releases.
+# Synapse installer for v2.0.0-rc.1 and subsequent compatible ZIP releases.
 set -Eeuo pipefail
 umask 077
 
-usage() { printf '%s\n' 'Usage: bash install-synapse.sh [archive.zip] [installation-directory]' 'Default directory: ~/Downloads/synapse-opencode' 'Without an archive argument: Synapse-OpenCode-v2.0.0-rc.1.zip next to this script.'; }
-fail() { printf 'ERREUR : %s\n' "$*" >&2; exit 1; }
+usage() { printf '%s\n' 'Usage: bash install-synapse.sh [archive.zip] [installation-directory]' 'Default directory: ~/.local/share/synapse-opencode (XDG_DATA_HOME when set)' 'Without an archive argument: Synapse-OpenCode-v2.0.0-rc.1.zip next to this script.'; }
+fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 [[ ${1:-} != --help && ${1:-} != -h ]] || { usage; exit 0; }
 (( $# <= 2 )) || { usage; exit 2; }
-(( EUID != 0 )) || fail 'Ne pas lancer avec sudo/root.'
-for cmd in node npm unzip realpath flock opencode mktemp cp mv; do command -v "$cmd" >/dev/null || fail "Commande absente : $cmd"; done
-node -e 'if (+process.versions.node.split(".")[0] < 22) process.exit(1)' || fail 'Node.js 22+ requis.'
+(( EUID != 0 )) || fail 'Do not run with sudo/root.'
+for cmd in node npm unzip realpath flock opencode mktemp cp mv; do command -v "$cmd" >/dev/null || fail "Missing command: $cmd"; done
+node -e 'if (+process.versions.node.split(".")[0] < 22) process.exit(1)' || fail 'Node.js 22+ required.'
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
-ARCHIVE=$(realpath -e -- "${1:-$HERE/Synapse-OpenCode-v2.0.0-rc.1.zip}") || fail 'Archive introuvable.'
-[[ -f "$ARCHIVE" ]] || fail 'Archive invalide.'
-DEST=${2:-$HOME/Downloads/synapse-opencode}
-[[ "$DEST" = /* && "$DEST" != / && "$DEST" != "$HOME" && ! -L "$DEST" ]] || fail 'Destination invalide ou lien symbolique.'
-PARENT=$(realpath -e -- "$(dirname -- "$DEST")") || fail 'Le dossier parent doit exister.'
+ARCHIVE=$(realpath -e -- "${1:-$HERE/Synapse-OpenCode-v2.0.0-rc.1.zip}") || fail 'Archive not found.'
+[[ -f "$ARCHIVE" ]] || fail 'Invalid archive.'
+DEST=${2:-${XDG_DATA_HOME:-$HOME/.local/share}/synapse-opencode}
+[[ "$DEST" = /* && "$DEST" != / && "$DEST" != "$HOME" && ! -L "$DEST" ]] || fail 'Invalid destination or symlink.'
+PARENT=$(realpath -e -- "$(dirname -- "$DEST")") || fail 'The parent directory must exist.'
 BASE=$(basename -- "$DEST")
-[[ "$BASE" != . && "$BASE" != .. ]] || fail 'Destination ambiguë.'
+[[ "$BASE" != . && "$BASE" != .. ]] || fail 'Ambiguous destination.'
 DEST="$PARENT/$BASE"
-[[ "$DEST" != "$HOME" && "$DEST" != / && ! -L "$DEST" ]] || fail 'Destination interdite.'
-[[ ! -e "$DEST" || -d "$DEST" ]] || fail 'La destination n’est pas un dossier.'
-if [[ -d "$DEST" ]]; then [[ $(realpath -e -- "$DEST") == "$DEST" ]] || fail 'Chemin de destination non canonique.'; fi
+[[ "$DEST" != "$HOME" && "$DEST" != / && ! -L "$DEST" ]] || fail 'Forbidden destination.'
+[[ ! -e "$DEST" || -d "$DEST" ]] || fail 'The destination is not a directory.'
+if [[ -d "$DEST" ]]; then [[ $(realpath -e -- "$DEST") == "$DEST" ]] || fail 'Non-canonical destination path.'; fi
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
-[[ "$CONFIG" = /* ]] || fail 'XDG_CONFIG_HOME doit être absolu.'
-exec 9>"$PARENT/.synapse-install.lock"
-flock -n 9 || fail 'Une autre installation est en cours.'
-WORK=$(mktemp -d "$PARENT/.synapse-install-XXXXXXXX")
-BACKUP=$(mktemp -d "$PARENT/.synapse-backup-XXXXXXXX")
+[[ "$CONFIG" = /* ]] || fail 'XDG_CONFIG_HOME must be absolute.'
+# Staging, backups and the install lock live in XDG state, not next to the destination.
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/synapse"
+mkdir -p -- "$STATE"
+exec 9>"$STATE/install.lock"
+flock -n 9 || fail 'Another installation is in progress.'
+WORK=$(mktemp -d "$STATE/install-XXXXXXXX")
+BACKUP=$(mktemp -d "$STATE/backup-XXXXXXXX")
 STOPPED=0; MOVED=0; PUBLISHED=0; CONFIG_SAVED=0; SUCCESS=0
 CONFIG_FILES=(opencode.json opencode.jsonc agents/synapse.md)
 cleanup() {
@@ -35,82 +38,82 @@ cleanup() {
     trap - EXIT
     set +e
     if (( ! SUCCESS )); then
-        printf '\nInstallation interrompue (code %s).\n' "$rc" >&2
+        printf '\nInstallation interrupted (code %s).\n' "$rc" >&2
         if (( CONFIG_SAVED )); then
             for file in "${CONFIG_FILES[@]}"; do
                 if [[ -f "$BACKUP/config/$file" ]]; then
                     mkdir -p -- "$(dirname -- "$CONFIG/$file")"
-                    cp -p -- "$BACKUP/config/$file" "$CONFIG/$file" || printf 'Restauration config à faire : %s\n' "$file" >&2
+                    cp -p -- "$BACKUP/config/$file" "$CONFIG/$file" || printf 'Restore config manually: %s\n' "$file" >&2
                 else
                     rm -f -- "$CONFIG/$file"
                 fi
             done
         fi
-        if (( PUBLISHED )); then mv -- "$DEST" "$BACKUP/failed-install" || printf 'Déplacer manuellement %s\n' "$DEST" >&2; fi
-        if (( MOVED )); then mv -T -- "$BACKUP/previous-install" "$DEST" || printf 'Restaurer manuellement %s/previous-install\n' "$BACKUP" >&2; fi
-        if (( STOPPED )); then printf 'Service arrêté : après vérification, exécuter opencode service restart.\n' >&2; fi
+        if (( PUBLISHED )); then mv -- "$DEST" "$BACKUP/failed-install" || printf 'Move %s manually\n' "$DEST" >&2; fi
+        if (( MOVED )); then mv -T -- "$BACKUP/previous-install" "$DEST" || printf 'Restore %s/previous-install manually\n' "$BACKUP" >&2; fi
+        if (( STOPPED )); then printf 'Service stopped: after checking, run opencode service restart.\n' >&2; fi
     fi
     # The staging and backup directories are retained for inspection, even on failure.
-    printf 'Sauvegarde : %s\n' "$BACKUP"
-    printf 'Dossier de préparation : %s\n' "$WORK"
+    printf 'Backup: %s\n' "$BACKUP"
+    printf 'Staging directory: %s\n' "$WORK"
     exit "$rc"
 }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-printf 'Archive : %s\nDestination : %s\n' "$ARCHIVE" "$DEST"
-printf 'Termine les missions actives et ferme OpenCode avant de continuer.\n'
-read -r -p 'Confirmer l’installation et l’arrêt du service [oui/N] : ' answer
-[[ "$answer" == oui ]] || fail 'Installation annulée.'
+printf 'Archive: %s\nDestination: %s\n' "$ARCHIVE" "$DEST"
+printf 'Finish active missions and close OpenCode before continuing.\n'
+read -r -p 'Confirm installation and service stop [y/N] : ' answer
+[[ "$answer" == y || "$answer" == yes ]] || fail 'Installation cancelled.'
 # Use only archives obtained from the official Synapse GitHub release.
 unzip -tq "$ARCHIVE" >/dev/null
 unzip -q "$ARCHIVE" -d "$WORK"
 STAGE="$WORK/synapse-opencode"
-[[ -f "$STAGE/scripts/health.mjs" && -f "$STAGE/package.json" && -f "$STAGE/scripts/install.mjs" && -f "$STAGE/src/core/storage.ts" ]] || fail 'Archive Synapse compatible (v0.15+) requise.'
+[[ -f "$STAGE/scripts/health.mjs" && -f "$STAGE/package.json" && -f "$STAGE/scripts/install.mjs" && -f "$STAGE/src/core/storage.ts" ]] || fail 'Compatible Synapse archive (v0.15+) required.'
 VERSION=$(node -e 'const p=require(process.argv[1]); if(p.name!=="synapse-opencode"||!/^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(p.version)||!p.scripts?.storage)process.exit(1);console.log(p.version)' "$STAGE/package.json")
 if [[ -e "$DEST" ]]; then
-    [[ -f "$DEST/package.json" ]] || fail 'Le dossier existant ne ressemble pas à une installation Synapse.'
-    node -e 'if(require(process.argv[1]).name!=="synapse-opencode")process.exit(1)' "$DEST/package.json" || fail 'Le dossier existant n’est pas Synapse.'
+    [[ -f "$DEST/package.json" ]] || fail 'The existing directory does not look like a Synapse installation.'
+    node -e 'if(require(process.argv[1]).name!=="synapse-opencode")process.exit(1)' "$DEST/package.json" || fail 'The existing directory is not Synapse.'
 fi
-printf '\n[1/6] Dépendances et tests de Synapse %s\n' "$VERSION"
+printf '\n[1/6] Synapse %s dependencies and tests\n' "$VERSION"
 (cd "$STAGE"; if [[ -f package-lock.json ]]; then npm ci; else npm install; fi; npm test; npm run setup -- --global --dry-run)
 
-printf '\n[2/6] Arrêt du service et sauvegarde de la configuration\n'
+printf '\n[2/6] Stopping the service and backing up configuration\n'
 opencode service stop
 STOPPED=1
 for file in "${CONFIG_FILES[@]}"; do
     path="$CONFIG/$file"
     if [[ -e "$path" || -L "$path" ]]; then
-        [[ -f "$path" && ! -L "$path" ]] || fail "Configuration non standard : $path"
+        [[ -f "$path" && ! -L "$path" ]] || fail "Non-standard configuration: $path"
         mkdir -p -- "$(dirname -- "$BACKUP/config/$file")"
         cp -p -- "$path" "$BACKUP/config/$file"
     fi
 done
 CONFIG_SAVED=1
 
-printf '\n[3/6] Vérification de la mémoire permanente\n'
+printf '\n[3/6] Checking permanent storage\n'
 if [[ -d "$DEST" ]]; then
     node --experimental-strip-types "$STAGE/src/cli.ts" storage doctor --project "$DEST" > "$BACKUP/storage-before.json"
     cat "$BACKUP/storage-before.json"
-    node -e 'const d=require(process.argv[1]); if(d.migrationLockPresent||d.persistent.invalid||d.legacy.invalid||d.locks?.runs?.length||d.locks?.evolution?.length)process.exit(1)' "$BACKUP/storage-before.json" || fail 'Stockage invalide ou verrou présent : vérifier hors ligne avant de poursuivre.'
+    node -e 'const d=require(process.argv[1]); if(d.migrationLockPresent||d.persistent.invalid||d.legacy.invalid||d.locks?.runs?.length||d.locks?.evolution?.length)process.exit(1)' "$BACKUP/storage-before.json" || fail 'Invalid storage or outstanding lock: check offline before continuing.'
     if [[ -d "$DEST/.opencode/synapse-data" ]] && node -e 'const d=require(process.argv[1]);process.exit(d.migrationRecorded?1:0)' "$BACKUP/storage-before.json"; then
         node --experimental-strip-types "$STAGE/src/cli.ts" storage migrate --project "$DEST" > "$BACKUP/migration.json"
         cat "$BACKUP/migration.json"
-        node -e 'const d=require(process.argv[1]);if(d.conflicts||d.invalid)process.exit(1)' "$BACKUP/migration.json" || fail 'Conflit de migration : installation suspendue, originaux conservés.'
+        node -e 'const d=require(process.argv[1]);if(d.conflicts||d.invalid)process.exit(1)' "$BACKUP/migration.json" || fail 'Migration conflict: installation suspended, originals preserved.'
     fi
     # Snapshot the initialized target project's private XDG directory, while service is stopped.
     # Never overwrite the live XDG directory on rollback.
     DATA_DIR=$(node -e 'const d=require(process.argv[1]);if(d.initialized)process.stdout.write(d.directory)' "$BACKUP/storage-before.json")
     if [[ -n "$DATA_DIR" ]]; then
-        [[ "$DATA_DIR" = /* && -d "$DATA_DIR" && ! -L "$DATA_DIR" ]] || fail 'Répertoire XDG inattendu.'
+        [[ "$DATA_DIR" = /* && -d "$DATA_DIR" && ! -L "$DATA_DIR" ]] || fail 'Unexpected XDG directory.'
         cp -a -- "$DATA_DIR" "$BACKUP/xdg-project-snapshot"
-        printf 'Copie privée XDG : %s/xdg-project-snapshot\n' "$BACKUP"
+        printf 'Private XDG copy: %s/xdg-project-snapshot\n' "$BACKUP"
     fi
     # Preserve local OpenCode config and legacy data as well as the separate XDG memory.
     for file in .opencode opencode.json opencode.jsonc; do
         if [[ -e "$DEST/$file" || -L "$DEST/$file" ]]; then
-            [[ ! -e "$STAGE/$file" && ! -L "$STAGE/$file" ]] || fail "Collision locale : $file"
+            [[ ! -e "$STAGE/$file" && ! -L "$STAGE/$file" ]] || fail "Local collision: $file"
             cp -a -- "$DEST/$file" "$STAGE/$file"
         fi
     done
@@ -118,29 +121,29 @@ if [[ -d "$DEST" ]]; then
     MOVED=1
 fi
 
-printf '\n[4/6] Installation au chemin stable\n'
+printf '\n[4/6] Installing to the stable path\n'
 mv -T -- "$STAGE" "$DEST"
 PUBLISHED=1
 (cd "$DEST"; npm run setup -- --global)
 node --experimental-strip-types "$DEST/src/cli.ts" storage doctor --project "$DEST" > "$BACKUP/storage-after.json"
 cat "$BACKUP/storage-after.json"
 if [[ -f "$BACKUP/storage-before.json" ]]; then
-    node -e 'const a=require(process.argv[1]),b=require(process.argv[2]);if(a.projectId!==b.projectId||b.persistent.invalid||b.migrationLockPresent||["runs","ideas","experiments"].some(k=>b.persistent[k]<a.persistent[k]))process.exit(1)' "$BACKUP/storage-before.json" "$BACKUP/storage-after.json" || fail 'Inventaire après installation incohérent.'
+    node -e 'const a=require(process.argv[1]),b=require(process.argv[2]);if(a.projectId!==b.projectId||b.persistent.invalid||b.migrationLockPresent||["runs","ideas","experiments"].some(k=>b.persistent[k]<a.persistent[k]))process.exit(1)' "$BACKUP/storage-before.json" "$BACKUP/storage-after.json" || fail 'Inconsistent inventory after installation.'
 fi
-printf '\n[5/6] Redémarrage OpenCode\n'
+printf '\n[5/6] Restarting OpenCode\n'
 # Installation is committed; a service failure must not roll back files under a possibly live process.
 SUCCESS=1
 if ! opencode service restart; then
-    printf 'Installation terminée, mais le redémarrage a échoué. Relance opencode service restart.\n' >&2
+    printf 'Installation complete, but the restart failed. Run opencode service restart.\n' >&2
     exit 1
 fi
-printf '\n[6/6] Vérification du plugin dans le projet cible\n'
+printf '\n[6/6] Checking the plugin in the target project\n'
 if ! node "$DEST/scripts/health.mjs" --project "$DEST" --plugin "$DEST" > "$BACKUP/health.json"; then
     cat "$BACKUP/health.json" >&2
-    printf 'Fichiers installés, mais activation non vérifiée. Ne pas considérer la mise à jour comme validée. Sauvegardes conservées.\n' >&2
+    printf 'Files installed, but activation was not verified. Do not consider the update validated. Backups kept.\n' >&2
     exit 1
 fi
 cat "$BACKUP/health.json"
-printf '\nSynapse %s installé ; plugin serveur actif. Pour vérifier la version réellement chargée :\n' "$VERSION"
+printf '\nSynapse %s installed; server plugin active. To verify the version actually loaded:\n' "$VERSION"
 printf 'cd %q && opencode\n' "$DEST"
-printf 'Vérifie la version avec synapse_version dans la nouvelle session.\n'
+printf 'Check the version with synapse_version in the new session.\n'

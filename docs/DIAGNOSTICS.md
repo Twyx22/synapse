@@ -1,28 +1,28 @@
 # Diagnostics
 
-Ce système sert à **reproduire, diagnostiquer et corriger les problèmes** de Synapse à partir d'un rapport que tu peux joindre à une conversation. Il ne transmet rien automatiquement.
+This system is meant to **reproduce, diagnose, and fix Synapse problems** from a report you can attach to a conversation. It transmits nothing automatically.
 
-## Ce qui est enregistré
+## What is recorded
 
-- **Événements structurés JSONL**, un JSON par ligne et un horodatage UTC (`at`).
-- Début et fin des runs, démarrage des tâches, erreurs, retries, rejet de revue, validation, annulation, récupération.
-- Création des sessions, durée des agents et reviewers, taille des réponses (mais pas leur texte).
-- Messages d'équipe : uniquement `from`, `to`, `type`, `runId`, **jamais `body`**.
-- Idées et débats de l'Evolution Council : création, début, fin, résultat et erreurs, sans les avis complets.
-- Erreurs sous forme abrégée avec masquage des secrets reconnaissables.
+- **Structured JSONL events**, one JSON object per line with a UTC timestamp (`at`).
+- Run start and end, task start, errors, retries, review rejection, validation, cancellation, recovery.
+- Session creation, agent and reviewer durations, response sizes (but not their text).
+- Team messages: only `from`, `to`, `type`, `runId`, **never `body`**.
+- Evolution Council ideas and debates: creation, start, end, result, and errors, without the full opinions.
+- Errors in abbreviated form with masking of recognizable secrets.
 
-**Les journaux sont activés automatiquement** lors du chargement du plugin. Aucun service externe ni API de télémétrie requis.
+**Logs are enabled automatically** when the plugin loads. No external service or telemetry API is required.
 
-## Emplacements
+## Locations
 
-Depuis 0.11.0, dans le stockage XDG du projet (voir [Stockage](STORAGE.md)) :
+Since 0.11.0, under the project's XDG data store (see [Storage](STORAGE.md)):
 
 ```text
 ${XDG_DATA_HOME:-$HOME/.local/share}/synapse/projects/<id>/
-├── run_....json                états complets privés des runs (NON exportés)
-├── evolution/                  données privées du conseil (NON exportées)
+├── run_....json                complete private run states (NOT exported)
+├── evolution/                  private council data (NOT exported)
 ├── diagnostics/
-│   ├── synapse.jsonl           journal courant
+│   ├── synapse.jsonl           current log
 │   ├── synapse.jsonl.1         rotation
 │   ├── synapse.jsonl.2
 │   └── synapse.jsonl.3
@@ -30,82 +30,82 @@ ${XDG_DATA_HOME:-$HOME/.local/share}/synapse/projects/<id>/
     └── synapse-diagnostics-....zip
 ```
 
-Par défaut, **1 Mio par fichier, 4 fichiers** maximum (environ 4 Mio de journaux). Les fichiers anciens sont remplacés lors de la rotation. Les journaux ne grossissent donc pas indéfiniment. Les archives ZIP générées volontairement ne sont pas supprimées automatiquement : nettoie le dossier `reports/` si besoin.
+By default, **1 MiB per file, 4 files** maximum (about 4 MiB of logs). Older files are replaced on rotation, so logs do not grow indefinitely. Deliberately generated ZIP archives are not deleted automatically: clean up the `reports/` folder if needed.
 
-## Le plus facile : depuis OpenCode
+## The easy way: from OpenCode
 
-Demande à OpenCode :
+Ask OpenCode:
 
-> Utilise `synapse_diagnostics_status` pour vérifier l'état du journal. Puis appelle `synapse_diagnostics_export` et donne-moi le chemin de l'archive ZIP à joindre à ChatGPT. N'envoie rien automatiquement.
+> Use `synapse_diagnostics_status` to check the log state. Then call `synapse_diagnostics_export` and give me the path of the ZIP archive to attach to ChatGPT. Do not send anything automatically.
 
-Tu peux aussi cibler une exécution précise via l'argument `runId` de `synapse_diagnostics_export`.
+You can also target a specific run via the `runId` argument of `synapse_diagnostics_export`.
 
-Les deux outils de diagnostic sont réservés au **coordinateur**, pas aux sessions d'agents.
+Both diagnostics tools are reserved for the **coordinator**, not agent sessions.
 
-## Si OpenCode ne démarre plus : export hors ligne
+## If OpenCode no longer starts: offline export
 
-Depuis le dossier du plugin, lance :
+From the plugin directory, run:
 
 ```bash
 npm run report
 ```
 
-Le script cible le projet courant ; utiliser `--project /chemin/du/projet` pour un autre projet. Pour un ancien dossier de données explicite :
+The script targets the current project; use `--project /absolute/path/to/project` for another project. For an explicit older data directory:
 
 ```bash
-npm run report -- --data-dir /chemin/vers/mon-projet/.opencode/synapse-data
+npm run report -- --data-dir /absolute/path/to/project/.opencode/synapse-data
 ```
 
-Pour une seule exécution :
+For a single run:
 
 ```bash
 npm run report -- --run run_XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX
 ```
 
-Pour vérifier la santé du journal :
+To check log health:
 
 ```bash
 npm run log-status
 ```
 
-Le script fonctionne avec Node.js >=22 et ne nécessite pas de serveur OpenCode actif ni l'accès à Internet. Les archives sont créées **localement**.
+The script works with Node.js >=22 and requires neither an active OpenCode server nor Internet access. Archives are created **locally**.
 
-## Contenu du ZIP
+## ZIP contents
 
-| Fichier | Contenu |
+| File | Contents |
 |---|---|
-| `README.txt` | Précautions de confidentialité et instructions |
-| `manifest.json` | Version Synapse, version Node, plateforme, horodatage, erreurs de collecte |
-| `runs.json` | Statuts des tâches, catégories d’erreurs (sans texte libre), tentatives, durées, chronologie des événements, métadonnées des échanges |
-| `logs.jsonl` | Journal structuré récent, limité à 2 Mio / 2000 lignes |
+| `README.txt` | Privacy precautions and instructions |
+| `manifest.json` | Synapse version, Node version, platform, timestamp, collection errors |
+| `runs.json` | Task statuses, error categories (no free text), attempts, durations, event timeline, exchange metadata |
+| `logs.jsonl` | Recent structured log, limited to 2 MiB / 2000 lines |
 
-Les scripts n'incluent volontairement **ni code source, ni prompts, ni objectifs bruts, ni résultats de modèles, ni texte des messages, ni variables d'environnement**. Les fichiers JSON privés contenant le détail des runs ne sont pas copiés dans le ZIP.
+The scripts deliberately include **no source code, no prompts, no raw objectives, no model outputs, no message text, and no environment variables**. Private JSON files containing run detail are not copied into the ZIP.
 
-La suppression automatique des secrets est **heuristique et imparfaite** : **ouvre et vérifie le contenu de l'archive avant de la partager**. Des informations de projet peuvent subsister, notamment dans des messages d'erreur ou des noms de tâches.
+Automatic secret removal is **heuristic and imperfect**: **open and verify the archive contents before sharing it**. Project information may remain, notably in error messages or task names.
 
-## Quand tu m'envoies une archive
+## When you send me an archive
 
-Indique simplement ce qui n'a pas fonctionné (par exemple « Synapse reste bloqué sur l'agent security », « les revues bouclent », « le plugin refuse de démarrer ») et **joins l'archive ZIP**.
+Simply state what did not work (for example "Synapse stays stuck on the security agent", "reviews loop", "the plugin refuses to start") and **attach the ZIP archive**.
 
-Je pourrai alors analyser la chronologie, identifier les symptômes, proposer un correctif, ajouter un test de non-régression et générer une nouvelle version du plugin. Certaines erreurs nécessiteront malgré tout une reproduction sur une véritable installation OpenCode.
+I can then analyze the timeline, identify the symptoms, propose a fix, add a regression test, and produce a new plugin release. Some errors will still require reproduction on a real OpenCode installation.
 
-## Limites connues
+## Known limitations
 
-- Journalisation best effort : si le disque est plein ou non accessible, l'exécution continue, mais les événements correspondants peuvent manquer.
-- Stockage mono-processus : ne pas lancer plusieurs instances écrivant les mêmes runs.
-- Logs après crash brutal : les toutes dernières lignes peuvent manquer.
-- Les logs ne contiennent pas les requêtes HTTP, les clés d'API ni les données complètes des sessions.
-- Aucun envoi automatique vers un serveur, aucune surveillance en arrière-plan en dehors du processus OpenCode.
-- Le plugin OpenCode V2 nécessite encore une validation sur une installation réelle : les tests utilisent un adaptateur simulé.
+- Best-effort logging: if the disk is full or unreachable, execution continues, but the corresponding events may be missing.
+- Single-process storage: do not run multiple instances writing the same runs.
+- Logs after a hard crash: the very last lines may be missing.
+- Logs contain no HTTP requests, API keys, or full session data.
+- No automatic upload to a server, no background monitoring outside the OpenCode process.
+- The OpenCode V2 plugin still requires validation on a real installation: tests use a simulated adapter.
 
-Depuis v0.5, le staging local d’une contribution produit un événement `contribution.staged` (identifiants du run et de la tâche, nombre de fichiers). Le diff reste dans les données privées du run et n’est pas exporté dans le rapport.
+Since v0.5, local staging of a contribution produces a `contribution.staged` event (run and task identifiers, file count). The diff stays in the run's private data and is not exported into the report.
 
-## Diagnostic de réponse vide (v0.5.2)
+## Empty response diagnostics (v0.5.2)
 
-`agent.prompt.started` et `agent.wait.started` indiquent les étapes de l’adaptateur. `agent.heartbeat` indique toutes les 15 secondes qu’un appel attend toujours ; il ne prouve pas que le modèle produit des tokens. `agent.result.received` indique une remise explicite via `synapse_submit`. `agent.result.context` décrit uniquement le nombre et les types de messages lorsque la lecture de l’historique est utilisée. Si les deux méthodes ne fournissent aucun résultat, la tâche échoue normalement. Aucun résultat n’est déduit des messages d’équipe.
+`agent.prompt.started` and `agent.wait.started` mark the adapter stages. `agent.heartbeat` reports every 15 seconds that a call is still waiting; it does not prove that the model is producing tokens. `agent.result.received` marks explicit delivery via `synapse_submit`. `agent.result.context` describes only the message count and types when history reading is used. If both methods yield no result, the task fails normally. No result is inferred from team messages.
 
-Avant de remplacer le plugin, terminer ou annuler proprement les runs actifs et exporter leurs rapports. Redémarrer le service OpenCode pour charger la nouvelle version, puis créer un nouveau run.
+Before replacing the plugin, finish or cancel active runs cleanly and export their reports. Restart the OpenCode service to load the new version, then create a new run.
 
-### Confidentialité depuis la v0.10.0
+### Privacy since v0.10.0
 
-Les rapports filtrent aussi les anciens journaux : les commentaires libres, erreurs brutes et champs non reconnus ne sont pas exportés. Le rapport ciblé `--run` filtre les lignes des autres exécutions (hors démarrage du plugin). Les fichiers de run privés conservent les détails utiles à la reprise ; ils ne sont pas inclus. Les rôles, identifiants, horodatages et relations restent des métadonnées potentiellement sensibles. Inspecter avant partage.
+Reports also filter older logs: free-form comments, raw errors, and unrecognized fields are not exported. The targeted `--run` report filters out lines from other runs (except plugin startup). Private run files keep the details useful for resumption; they are not included. Roles, identifiers, timestamps, and relationships remain potentially sensitive metadata. Inspect before sharing.

@@ -4,13 +4,15 @@ Synapse is a local OpenCode V2 server plugin, not a standalone model provider. I
 
 ## Release installer (Linux)
 
-Download `Synapse-OpenCode-v1.0.0.zip`, `install-synapse-v1.0.0.sh` `RELEASE-NOTES.md` and `SHA256SUMS.txt` from the same release. Check the archive and script with `sha256sum -c SHA256SUMS.txt` (the checksum file also covers the release notes). Finish active work and close all OpenCode clients. Then run:
+Download `Synapse-OpenCode-v2.0.0-rc.1.zip`, `install-synapse-v2.0.0-rc.1.sh`, `RELEASE-NOTES.md` and `SHA256SUMS.txt` from the same release. Check the archive and script with `sha256sum -c SHA256SUMS.txt` (the checksum file also covers the release notes). Finish active work and close all OpenCode clients. Then run:
 
 ```sh
-bash install-synapse-v1.0.0.sh Synapse-OpenCode-v1.0.0.zip
+bash install-synapse-v2.0.0-rc.1.sh Synapse-OpenCode-v2.0.0-rc.1.zip
 ```
 
-An optional second argument is an absolute destination; the default is `~/Downloads/synapse-opencode`. The parent must exist. The installer needs Node.js 22+, npm, unzip, realpath, flock and OpenCode, and must not run as root. It confirms before stopping the service. It refuses non-Synapse destinations, ambiguous configuration, and outstanding locks in the target store. Backups and staging are retained even on success.
+An optional second argument is an absolute destination; the default is `~/.local/share/synapse-opencode` (or `$XDG_DATA_HOME/synapse-opencode` when set). The parent must exist. The installer needs Node.js 22+, npm, unzip, realpath, flock and OpenCode, and must not run as root. It confirms before stopping the service. It refuses non-Synapse destinations, ambiguous configuration, and outstanding locks in the target store.
+
+Staging directories, backups and the install lock live in `~/.local/state/synapse/` (or `$XDG_STATE_HOME/synapse/`), never beside the destination. Backups and staging are retained there for inspection, even on success.
 
 ## Source checkout
 

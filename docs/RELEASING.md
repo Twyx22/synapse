@@ -6,7 +6,7 @@ This repository is intended for source distribution through GitHub releases, not
 
 1. Review the version in `package.json`, `src/core/version.ts`, installer defaults and release notes.
 2. Generate and review `package-lock.json` with the real registry; commit it. The initial source archive does not contain one because dependency resolution was unavailable during packaging. Until it is committed, installs are not fully reproducible.
-3. Run `npm test`, `npm run typecheck`, `npm audit`, and `npm run demo`. Resolve or document failures before publishing. `npm audit` is advisory in CI today because current advisories come from `@opencode/plugin` transitive dependencies with no fixed upstream; list them per release so none slips in silently. Run the real OpenCode checks in the README and record which provider tests actually completed.
+3. Run `npm test`, `npm run typecheck`, `npm audit`, and `npm run demo`. Resolve or document failures before publishing. `npm audit` must report zero vulnerabilities: the transitive advisories from `@opencode/plugin` are held at fixed versions through the `overrides` field in `package.json`. Run the real OpenCode checks in the README and record which provider tests actually completed.
 4. Commit the release changes. Do not include `.opencode/`, XDG data, configuration backups or diagnostic bundles.
 
 ## Package and publish
@@ -20,8 +20,8 @@ The script packages committed files only and writes the source ZIP, matching ins
 Create the tag and push it when ready (example for this version):
 
 ```sh
-git tag -a v1.0.0 -m 'Synapse v1.0.0'
-git push origin v1.0.0
+git tag -a v2.0.0-rc.1 -m 'Synapse v2.0.0-rc.1'
+git push origin v2.0.0-rc.1
 ```
 
-In GitHub, open Releases → Draft a new release, select the tag, use `release/v1.0.0.md` as the description and attach the versioned ZIP, installer and checksum manifest (plus `RELEASE-NOTES.md`, which is covered by that manifest). Review the draft before publishing. Mark as a pre-release if the remaining production qualification checks are not complete. The tag archives provided automatically by GitHub are not the versioned installer bundle.
+In GitHub, open Releases → Draft a new release, select the tag, use `release/v2.0.0-rc.1.md` as the description and attach the versioned ZIP, installer and checksum manifest (plus `RELEASE-NOTES.md`, which is covered by that manifest). Review the draft before publishing. Mark as a pre-release if the remaining production qualification checks are not complete. The tag archives provided automatically by GitHub are not the versioned installer bundle.

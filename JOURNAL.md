@@ -1,7 +1,7 @@
 # JOURNAL — Synapse v2.0.0 ( Adaptive Intelligence & Economics Engine )
 
 Reprise : lire la dernière section « État validé » du JALON courant, puis git log du repo.
-**Règle absolue de cette session** : AUCUN push (origin inchangé), aucune release distante. Commits locaux sur `feature/v2-adaptive`.
+**Règle de la session v2 (close)** : les commits étaient restés locaux sur `feature/v2-adaptive` pendant toute la phase d'implémentation. Levée le 2026-12-15 à la demande explicite : la branche a été mergée dans `main` puis supprimée, et les corrections de sécurité ont atterri sur `main`.
 
 ## Baseline validée (2026-12-01)
 - Dépôt : main=6456aa8 (docs nettoyées) + branche locale feature/v2-adaptive.
@@ -52,3 +52,5 @@ routing déterministe, modèle indisponible/incompatible/fournisseur non autoris
 
 ## État validé
 2026-12-01 (fin J7) : v2.0.0-rc.1 implémentée en LOCAL (branche feature/v2-adaptive, AUCUN push). 210/210 tests (164 hérités + 46 nouveaux), typecheck + typecheck:core + demo verts, setup --dry-run OK, version 2.0.0-rc.1 (package.json + version.ts + installer + packaging), CHANGELOG + release/v2.0.0-rc.1.md + docs/V2.md + README + agents/synapse.md à jour. Livré : advisor/allocation, registry/router/budget, reorganize merge contrôlé, outcomeFor, bus ack/priority/expires, SemanticMemory, détecteurs evolution v2, PolicyStore, BenchStore A-E, metrics, 7 outils v2. PAS MESURÉ : benchmarks réels (aucun provider), hôte réel (integration) ; protocole documenté dans synapse_benchmark. Reprendre : git log de feature/v2-adaptive, JOURNAL sections jalons pour les restes (reconcile observé via ledger à brancher sur le vrai hôte, A/B/C exécutions externes, qualification hôte réel pour lever le rc).
+
+2026-12-15 (nettoyage + intégration) : `feature/v2-adaptive` mergée dans `main` (`a7f04bc`) puis supprimée. Vulnérabilités npm réglées (30 alertes → 0) via `npm audit fix` + `overrides` ; `main` est en 2.0.0-rc.1, 210/210 tests verts. Installeur passé en chemins XDG (`~/.local/share` + litter `~/.local/state/synapse/`) et messages en anglais ; `docs/DIAGNOSTICS.md` traduit en anglais pour aligner `docs/` sur l'anglais canonique. Reste ouvert : qualification hôte réel pour lever le `rc` (voir NEXT.md).

@@ -51,7 +51,7 @@ Download the versioned ZIP, matching installer and `SHA256SUMS.txt` from [Releas
 bash install-synapse-v2.0.0-rc.1.sh Synapse-OpenCode-v2.0.0-rc.1.zip
 ```
 
-Keep the installation path stable between upgrades. The installer backs up the old installation and configuration; [installation and rollback](docs/INSTALLATION.md) covers the details and the manual rollback procedure.
+The default destination is `~/.local/share/synapse-opencode`; pass an absolute path as a second argument to override it. Staging, backups and the install lock are written to `~/.local/state/synapse/`. Keep the installation path stable between upgrades. The installer backs up the old installation and configuration; [installation and rollback](docs/INSTALLATION.md) covers the details and the manual rollback procedure.
 
 ## First run
 
