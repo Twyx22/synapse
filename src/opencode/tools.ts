@@ -272,7 +272,7 @@ export async function registerTools(api: ToolAPI, engine: Synapse, evolution?: E
         if (restricted(context.sessionID)) throw new SynapseError("Contribution inspection is coordinator-only");
         return reply(reviewedContribution(await engine.get(args.runId), args.taskId));
       }));
-    // ---- v2.0.0-rc.1 engines (coordinator-only; absent registry/policies/bench => tools not listed) ----
+    // ---- v2 engines (coordinator-only; absent registry/policies/bench => tools not listed) ----
     editor.add(tool("analyze", "v2: characterize a plan before executing it (estimated dimensions, strategy options, too-small detection, allocation warnings). Advisory; no sessions are created.",
       requiredObject({ objective: string("Objective"), tasks: { type: "array", minItems: 1, maxItems: 64, items: requiredObject({ id: string("Task id"), title: string("Title"), instruction: string("Instruction"), dependsOn: { type: "array", items: { type: "string" } }, review: { type: "boolean" }, maxAttempts: { type: "integer", minimum: 1, maximum: 3 } }, ["id", "title", "instruction"]) }, maxAgents: { type: "integer", minimum: 1 }, maxConcurrency: { type: "integer", minimum: 1 }, sessionBudget: { type: "integer", minimum: 1 } }, ["objective", "tasks"]), async (args, context) => {
         if (restricted(context.sessionID)) throw new SynapseError("Analysis is coordinator-only");

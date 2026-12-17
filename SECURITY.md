@@ -1,6 +1,6 @@
 # Security policy
 
-The current supported release line is 1.0.x. Older development snapshots are provided for reference, not maintained release lines.
+The current supported release line is 2.0.x. Older development snapshots are provided for reference, not maintained release lines.
 
 ## Reporting a vulnerability
 

@@ -24,7 +24,7 @@ Pour un seul projet : `npm run setup -- --project /chemin/absolu`. Redémarre Op
 **Depuis une release Linux** : ZIP versionné + installateur + `SHA256SUMS.txt` dans la release, vérifier les empreintes, fermer OpenCode puis :
 
 ```sh
-bash install-synapse-v2.0.0-rc.1.sh Synapse-OpenCode-v2.0.0-rc.1.zip
+bash install-synapse-v2.0.0.sh Synapse-OpenCode-v2.0.0.zip
 ```
 
 Garde un chemin d'installation stable ; installation et rollback : [docs/INSTALLATION.md](docs/INSTALLATION.md). Sans OpenCode : `npm run demo` (adaptateur simulé).
@@ -39,4 +39,4 @@ Le [README principal](README.md) donne la vue produit ; les guides détaillés v
 
 Le stockage persistant se trouve sous `${XDG_DATA_HOME:-$HOME/.local/share}/synapse/projects/`. Ne publie ni sauvegardes, ni données de projets, ni ZIP de diagnostic sans vérification.
 
-La v1.0 est une première version majeure, pas une certification de production. Licence MIT, projet indépendant d'OpenCode.
+La v2.0.0 est qualifiée sur un hôte OpenCode réel (décembre 2026) ; les limitations connues (L1–L7) sont documentées dans [docs/ROADMAP.md](docs/ROADMAP.md). Licence MIT, projet indépendant d'OpenCode.
