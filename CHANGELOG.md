@@ -13,7 +13,7 @@ Graduates `2.0.0-rc.1` to stable after real-host qualification. No engine behavi
 - Known limitations L1–L7 published in docs/ROADMAP.md.
 
 ### Validation
-210/210 tests, `npm run typecheck` + `npm run typecheck:core` + `npm run demo` green, `npm audit` = 0 vulnerabilities (transitive advisories held via `overrides`).
+213/213 tests (210 from rc.1 + 3 recovery tests from the reviewed patch, integrated after digest verification and test execution), `npm run typecheck` + `npm run typecheck:core` + `npm run demo` green, `npm audit` = 0 vulnerabilities (transitive advisories held via `overrides`).
 
 
 ## 2.0.0-rc.1 — Adaptive Intelligence & Economics Engine (prerelease)
