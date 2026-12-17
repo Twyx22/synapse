@@ -10,11 +10,11 @@ One line, as your normal user (not root):
 curl -fsSL https://raw.githubusercontent.com/Twyx22/synapse/main/install.sh | bash
 ```
 
-`install.sh` downloads `Synapse-OpenCode-v2.0.0-rc.1.zip` and `SHA256SUMS.txt` from the release, verifies the archive checksum, extracts it and runs the bundled installer. Pin a release with `SYNAPSE_VERSION=x.y.z` when you do not want the latest. Finish active work and close all OpenCode clients first.
+`install.sh` downloads `Synapse-OpenCode-v2.0.0.zip` and `SHA256SUMS.txt` from the release, verifies the archive checksum, extracts it and runs the bundled installer. Pin a release with `SYNAPSE_VERSION=x.y.z` when you do not want the latest. Finish active work and close all OpenCode clients first.
 
 An optional second argument is an absolute destination; the default is `~/.local/share/synapse-opencode` (or `$XDG_DATA_HOME/synapse-opencode` when set). The parent must exist. The installer needs Node.js 22+, npm, curl, realpath, flock and OpenCode, and a zip extractor (`unzip`, `bsdunzip` or `python3`).
 
-Manual equivalent, if you prefer not to pipe a script into bash: download the ZIP and `SHA256SUMS.txt` from the same release, run `sha256sum -c SHA256SUMS.txt`, extract the ZIP, then run `bash synapse-opencode/scripts/install-synapse.sh Synapse-OpenCode-v2.0.0-rc.1.zip`.
+Manual equivalent, if you prefer not to pipe a script into bash: download the ZIP and `SHA256SUMS.txt` from the same release, run `sha256sum -c SHA256SUMS.txt`, extract the ZIP, then run `bash synapse-opencode/scripts/install-synapse.sh Synapse-OpenCode-v2.0.0.zip`.
 
 Staging directories, backups and the install lock live in `~/.local/state/synapse/` (or `$XDG_STATE_HOME/synapse/`), never beside the destination. Backups and staging are retained there for inspection, even on success.
 

@@ -3,6 +3,19 @@
 Notable changes by version.
 
 
+## 2.0.0 — Qualified stable release
+
+Graduates `2.0.0-rc.1` to stable after real-host qualification. No engine behavior changes from rc.1: the golden regression (plans without `options.v2` produce zero v2 traces) is unchanged.
+
+### Qualification (recorded evidence, see release/v2.0.0.md)
+- Real OpenCode host (December 2026): complete `plan → execute → review` cycles with engine-verified submission contracts and approved independent reviews; one reviewed patch proposal (SHA-256 recorded, manual staging only); one controlled concurrency-experiment pair registered and evaluated through the A–E protocol with exact-fixture quality gate (no speedup claim — the gate failed on one fixture, `gain: null` reported honestly).
+- Failure semantics exercised live: session timeouts are never auto-retried, dependents block fail-closed, capacity is released and interruptions journaled.
+- Known limitations L1–L7 published in docs/ROADMAP.md.
+
+### Validation
+210/210 tests, `npm run typecheck` + `npm run typecheck:core` + `npm run demo` green, `npm audit` = 0 vulnerabilities (transitive advisories held via `overrides`).
+
+
 ## 2.0.0-rc.1 — Adaptive Intelligence & Economics Engine (prerelease)
 
 ### Added (all engines default to v1 behavior; anything absent from `options.v2` keeps the v1.0.0 execution path)

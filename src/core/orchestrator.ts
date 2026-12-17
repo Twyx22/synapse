@@ -217,7 +217,7 @@ export class Synapse {
   /**
    * v2 controlled graph reorganization: merge still-pending tasks into a NEW identity
    * (provenance kept, ids never reused), revalidate the graph, journal the inverse.
-   * Only merge is supported in 2.0.0-rc.1; nothing here weakens reviews, contracts
+   * Only merge is supported in 2.0.0; nothing here weakens reviews, contracts
    * or budgets, and any budget-raising change requires explicit authorization.
    */
   async reorganize(id: string, ops: { merge: string[][] }, opts: { authorize?: boolean } = {}): Promise<RunRecord> {

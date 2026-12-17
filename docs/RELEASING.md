@@ -20,11 +20,11 @@ The script packages committed files only and writes three assets to `release-ass
 Create the tag and push it when ready (example for this version):
 
 ```sh
-git tag -a v2.0.0-rc.1 -m 'Synapse v2.0.0-rc.1'
-git push origin v2.0.0-rc.1
+git tag -a v2.0.0 -m 'Synapse v2.0.0'
+git push origin v2.0.0
 ```
 
-In GitHub, open Releases → Draft a new release, select the tag and use `release/v2.0.0-rc.1.md` as the body, preceded by the install one-liner. Attach the three assets from `release-assets/`. Review the draft before publishing. Mark as a pre-release if the remaining production qualification checks are not complete. The tag archives provided automatically by GitHub are not the installer bundle.
+In GitHub, open Releases → Draft a new release, select the tag and use `release/v2.0.0.md` as the body, preceded by the install one-liner. Attach the three assets from `release-assets/`. Review the draft before publishing. Mark as a pre-release if the remaining production qualification checks are not complete. The tag archives provided automatically by GitHub are not the installer bundle.
 
 The one-liner installs the latest release, so it stays valid across versions:
 

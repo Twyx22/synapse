@@ -99,7 +99,7 @@ Data lives under `${XDG_DATA_HOME:-$HOME/.local/share}/synapse/projects/`, keyed
 | Diagnostics & troubleshooting | [docs/DIAGNOSTICS.md](docs/DIAGNOSTICS.md) |
 | Priorities & releasing | [docs/ROADMAP.md](docs/ROADMAP.md), [docs/RELEASING.md](docs/RELEASING.md) |
 
-## v2.0.0-rc.1 engines
+## v2.0.0 engines
 
 Opt-in engines maximize intelligence per token: plan analysis with "too small to
 orchestrate" detection, model-profile routing inside a user allowlist
@@ -111,6 +111,6 @@ honestly `not_measured`. See [docs/V2.md](docs/V2.md).
 
 ## Status and security
 
-Version 1.0 is a feature-complete local runtime, not a production certification: see [limitations](docs/ROADMAP.md) and the honest checklists in the guides above. Synapse relies on OpenCode permissions and OS privileges — it is not a sandbox, and model output and historical memory are untrusted data. Vulnerabilities go through [the security policy](SECURITY.md). Bugs: [getting help](SUPPORT.md). Contributions welcome: [CONTRIBUTING.md](CONTRIBUTING.md).
+Version 2.0.0 is a feature-complete local runtime, qualified on a real OpenCode host in December 2026: plan → execute → review cycles with engine-verified contracts and approved independent reviews, a reviewed patch proposal, and a controlled experiment pair executed through the A–E protocol — the evidence bundle is recorded in [the release notes](release/v2.0.0.md). Known limitations (L1–L7) are documented in [limitations](docs/ROADMAP.md) and the honest checklists in the guides above. Synapse relies on OpenCode permissions and OS privileges — it is not a sandbox, and model output and historical memory are untrusted data. Vulnerabilities go through [the security policy](SECURITY.md). Bugs: [getting help](SUPPORT.md). Contributions welcome: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 MIT licensed — independent of the OpenCode project.
