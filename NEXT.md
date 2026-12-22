@@ -6,10 +6,12 @@ Priorisé impact/effort. Mettre à jour en fin de session.
 2. **Dépendances `@opencode/plugin`** : les CVE transitives sont tenues par `overrides` (tar 8.1.8 / glob 14.0.9 / minimatch 11.0.13). Surveiller les sorties amont : si `@opencode/util` publie des ranges au lieu de versions exactes, retirer les `overrides` devenus inutiles.
 3. **Suite de la qualification** : la paire d'expériences a un quality gate vert si la fixture `f1` est rendue sans outil (pur raisonnement) et >= 3 paires sont exécutées — prérequis de toute recommandation de protocole. Optionnel : hardening `FileStore.list()` (tolérer un fichier corrompu) et sa regression test.
 
-## 2.1.0-alpha.1 — à qualifier
+## 2.1.0 — portes de sortie de la RC
 
 - Exécuter un vrai désaccord A/B/A sur OpenCode, contrôler les permissions, la trace et les coûts. Comparer plusieurs fixtures avec et sans débat, sans prétendre à un gain avant mesure.
-- Étudier la détection structurée des désaccords pendant un graphe (non implémentée dans cette alpha), avec admission budgétaire explicite et sans abaisser les exigences de revue.
+- CI Node 22 et 24, typecheck SDK, demo, scripts et audit live ; vérifier les résultats du dernier commit (pas seulement ceux de la RC1).
+- Vérifier les tentatives de débat échouées/interrompues, la concordance avec le ledger, la persistance après redémarrage et la compatibilité des anciens enregistrements.
+- Hors périmètre stable initial : détection sémantique ou débat pendant un graphe, avec admission budgétaire explicite et sans abaisser les exigences de revue. Les challenges explicites après exécution restent la seule détection automatique.
 
 ## Traité
 

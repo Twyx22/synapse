@@ -11,10 +11,13 @@ type Argument = { id: string; text: string };
 type Rebuttal = { target: string; text: string };
 export type DebatePhase = 'opening' | 'counter' | 'reply';
 export interface DebateTurn { phase: DebatePhase; taskId: string; sessionID?: string; arguments: Argument[]; rebuttals: Rebuttal[]; at: string }
+export interface DebateAttempt { phase: DebatePhase; taskId: string; startedAt: string; sessionID?: string; finishedAt?: string; status: "running" | "accepted" | "failed" | "cancelled" | "interrupted" }
 export interface DebateRecord {
   id: string; issue: string; status: 'running' | 'awaiting_decision' | 'decided' | 'failed' | 'cancelled';
   participants: { taskId: string; attempt: number; resultSha256: string; originalSession?: string }[];
   createdAt: string; updatedAt: string; sessionsAttempted: number; turns: DebateTurn[];
+  /** Optional for compatibility with RC1 records. Includes rejected and interrupted attempts. */
+  attempts?: DebateAttempt[];
   failure?: 'invalid_response' | 'session_error' | 'cancelled' | 'interrupted';
   decision?: { outcome: 'a' | 'b' | 'synthesis' | 'unresolved'; retainedArguments: string[]; rationale: string; coordinatorSession: string; at: string };
 }
@@ -78,7 +81,10 @@ export async function closeInterruptedDebate(store: FileStore, runId: string, id
   return store.update(runId,run=>{
     const d=find(run,id);
     if(d.status!=='running')throw new SynapseError('Only an interrupted running debate can be closed');
-    d.status='failed';d.failure='interrupted';d.updatedAt=new Date().toISOString();event(run,'debate.failed',id);return d;
+    d.status='failed';d.failure='interrupted';d.updatedAt=new Date().toISOString();
+    const attempt=d.attempts?.at(-1);
+    if(attempt?.status==='running'){attempt.status='interrupted';attempt.finishedAt=d.updatedAt;}
+    event(run,'debate.failed',id);return d;
   });
 }
 
@@ -95,31 +101,47 @@ export async function conductDebate(store: FileStore, adapter: AgentAdapter, run
     if (history.length>=MAX_DEBATES || history.some(d=>d.status==='running'||d.status==='awaiting_decision')) throw new SynapseError('Debate limit reached or another debate awaits completion/decision');
     if (history.some(d=>d.participants.every(p=>[taskA,taskB].includes(p.taskId)) && d.issue===issue.trim())) throw new SynapseError('This disagreement already has a retained debate; inspect its record rather than retrying');
     const now=new Date().toISOString();
-    history.push({id,issue:issue.trim(),status:'running',participants:[a,b].map(t=>({taskId:t.id,attempt:t.attempts,resultSha256:hash(t.result!),originalSession:t.workerSession})),createdAt:now,updatedAt:now,sessionsAttempted:0,turns:[]});
+    history.push({id,issue:issue.trim(),status:'running',participants:[a,b].map(t=>({taskId:t.id,attempt:t.attempts,resultSha256:hash(t.result!),originalSession:t.workerSession})),createdAt:now,updatedAt:now,sessionsAttempted:0,turns:[],attempts:[]});
     event(run,'debate.started',id); return {a:structuredClone(a),b:structuredClone(b)};
   });
   const turns: DebateTurn[]=[];
   let failure: DebateRecord['failure']='session_error';
+  let activeSession: string|undefined;
   try {
     for (const phase of ['opening','counter','reply'] as const) {
       if (signal.aborted) throw new SynapseError('Debate cancelled');
       const targets=turns.at(-1)?.arguments.map(arg=>arg.id)??[];
       const original=phase==='counter'?b:a;
       const task:TaskRecord={id:`${id}-${phase}`,title:`Debate ${phase}`,instruction:prompt(issue,phase,a,b,turns,targets),role:original.role,dependsOn:[],priority:0,review:false,maxAttempts:1,attempts:1,status:'running',timeoutSeconds:original.timeoutSeconds??600};
-      const context:AgentContext={runId,objective:'Resolve a specific disagreement; advisory only',task,dependencies:[],messages:[],signal,purpose:'debate'};
-      await store.update(runId,run=>{const d=find(run,id);d.sessionsAttempted++;d.updatedAt=new Date().toISOString();});
+      activeSession=undefined;
+      const context:AgentContext={runId,objective:'Resolve a specific disagreement; advisory only',task,dependencies:[],messages:[],signal,purpose:'debate',onSession:sessionID=>{activeSession=sessionID;}};
+      await store.update(runId,run=>{
+        const d=find(run,id);d.sessionsAttempted++;d.updatedAt=new Date().toISOString();
+        (d.attempts??=[]).push({phase,taskId:original.id,startedAt:d.updatedAt,status:'running'});
+      });
       failure='session_error';
       const response=await adapter.execute(context);
+      activeSession=response.sessionID??activeSession;
       if (signal.aborted) throw new SynapseError('Debate cancelled');
       failure='invalid_response';
-      const turn:DebateTurn={phase,taskId:original.id,sessionID:response.sessionID,...parseTurn(response.text,phase,targets),at:new Date().toISOString()};
-      await store.update(runId,run=>{const d=find(run,id);d.turns.push(turn);d.updatedAt=turn.at;event(run,'debate.turn',`${id}: ${phase}`);});
+      const turn:DebateTurn={phase,taskId:original.id,sessionID:activeSession,...parseTurn(response.text,phase,targets),at:new Date().toISOString()};
+      await store.update(runId,run=>{
+        const d=find(run,id);d.turns.push(turn);d.updatedAt=turn.at;
+        const attempt=d.attempts?.at(-1);
+        if(attempt){attempt.status='accepted';attempt.finishedAt=turn.at;attempt.sessionID=activeSession;}
+        event(run,'debate.turn',`${id}: ${phase}`);
+      });
       turns.push(turn);
     }
     if (signal.aborted) throw new SynapseError('Debate cancelled');
     return await store.update(runId,run=>{const d=find(run,id);d.status='awaiting_decision';d.updatedAt=new Date().toISOString();event(run,'debate.awaiting_decision',id);return d;});
   } catch {
-    return await store.update(runId,run=>{const d=find(run,id);d.status=signal.aborted?'cancelled':'failed';d.failure=signal.aborted?'cancelled':failure;d.updatedAt=new Date().toISOString();event(run,'debate.'+d.status,id);return d;});
+    return await store.update(runId,run=>{
+      const d=find(run,id);d.status=signal.aborted?'cancelled':'failed';d.failure=signal.aborted?'cancelled':failure;d.updatedAt=new Date().toISOString();
+      const attempt=d.attempts?.at(-1);
+      if(attempt?.status==='running'){attempt.status=d.status;attempt.finishedAt=d.updatedAt;attempt.sessionID=activeSession;}
+      event(run,'debate.'+d.status,id);return d;
+    });
   }
 }
 

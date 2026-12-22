@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile, rename, readdir } from "node:fs/promises";
+import { mkdir, readFile, writeFile, rename, readdir, unlink } from "node:fs/promises";
 import { join } from "node:path";
 
 /**
@@ -51,7 +51,7 @@ function assertSafePayload(policy: Omit<PolicyRecord, "schema" | "id" | "status"
 
 export class PolicyStore {
   private dir: string;
-  constructor(dir: string) { this.dir = dir; void mkdir(dir, { recursive: true, mode: 0o700 }).catch(() => {}); }
+  constructor(dir: string) { this.dir = dir; }
 
   private path(id: string): string { return join(this.dir, `${id}.json`); }
 
@@ -110,10 +110,13 @@ export class PolicyStore {
   }
 
   private async write(record: PolicyRecord): Promise<void> {
+    await mkdir(this.dir, { recursive: true, mode: 0o700 });
     const file = this.path(record.id);
-    const tmp = `${file}.${Date.now()}.tmp`;
-    await writeFile(tmp, JSON.stringify(record, null, 2), { flag: "wx", mode: 0o600 });
-    await rename(tmp, file);
+    const tmp = `${file}.${randomUUID()}.tmp`;
+    try {
+      await writeFile(tmp, JSON.stringify(record, null, 2), { flag: "wx", mode: 0o600 });
+      await rename(tmp, file);
+    } finally { await unlink(tmp).catch(() => undefined); }
   }
 }
 

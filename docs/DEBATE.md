@@ -29,7 +29,7 @@ On `awaiting_decision`, call `synapse_debate_decide` with the returned ID:
 {"runId":"run_<uuid>","debateId":"debate_<uuid>","outcome":"synthesis","retainedArguments":["A1","B1"],"rationale":"A1 protects atomicity while B1 identifies the recovery condition; verify both in a fixture."}
 ```
 
-Use `unresolved` when evidence does not justify choosing; no argument ID is mandatory for this outcome. The engine validates references and prevents decision overwrite. Arbitration is an advisory result, not a task status change or permission to apply a patch. Use `synapse_debate_history` with `runId` (summaries) or `runId` and `debateId` (full transcript). The transcript is private in the run file, including original task IDs, attempts, result SHA-256 digests, session IDs, timestamps, accepted turns, decision and rationale. Diagnostics retain metadata only.
+Use `unresolved` when evidence does not justify choosing; no argument ID is mandatory for this outcome. The engine validates references and prevents decision overwrite. Arbitration is an advisory result, not a task status change or permission to apply a patch. Use `synapse_debate_history` with `runId` (summaries) or `runId` and `debateId` (full transcript). The transcript is private in the run file, including original task IDs, attempts, result SHA-256 digests, session IDs, timestamps, accepted turns, decision and rationale. Each attempted phase now also records its start/end timestamps, status and known session ID, including malformed output and timeout. A crash before completion may leave the session ID unknown; the attempt is not evidence that remote generation stopped. Older RC1 records may lack this field. Diagnostics retain metadata only.
 
 ## Failure and limits
 

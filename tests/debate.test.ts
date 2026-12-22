@@ -20,7 +20,7 @@ const specs=['a','b'].map(id=>({id,title:id,instruction:'Compare options',role:i
 async function fixture(t:{after:(fn:()=>Promise<void>)=>void}, respond:(ctx:AgentContext,index:number)=>Promise<string>=async(_c,i)=>[opening,counter,reply][i]) {
   const dir=await mkdtemp(join(tmpdir(),'synapse-debate-'));t.after(()=>rm(dir,{recursive:true,force:true}));
   const store=new FileStore(dir), contexts:AgentContext[]=[];
-  const engine=new Synapse(store,{execute:async ctx=>{if(ctx.purpose==='debate'){contexts.push(ctx);return {text:await respond(ctx,contexts.length-1),sessionID:`d${contexts.length}`};}return {text:`original-${ctx.task.id}`,sessionID:`w-${ctx.task.id}`};},review:async()=>({approved:true,reason:'checked'})});
+  const engine=new Synapse(store,{execute:async ctx=>{if(ctx.purpose==='debate'){contexts.push(ctx);ctx.onSession?.(`d${contexts.length}`);return {text:await respond(ctx,contexts.length-1),sessionID:`d${contexts.length}`};}return {text:`original-${ctx.task.id}`,sessionID:`w-${ctx.task.id}`};},review:async()=>({approved:true,reason:'checked'})});
   const planned=await engine.plan('Compare approaches',specs,2,6);const run=await engine.run(planned.id);
   return {dir,store,engine,contexts,run};
 }
@@ -30,6 +30,7 @@ test('no automatic debate; explicit A/B/A protocol, durable arbitration and orig
   assert.equal(run.debates,undefined);assert.equal(contexts.length,0);
   const d=await engine.debate(run.id,'a','b','Which approach is correct?',true);
   assert.equal(d.status,'awaiting_decision');assert.equal(d.sessionsAttempted,3);assert.deepEqual(d.turns.map(x=>[x.phase,x.taskId]),[['opening','a'],['counter','b'],['reply','a']]);
+  assert.deepEqual(d.attempts?.map(x=>[x.phase,x.status,x.sessionID]),[['opening','accepted','d1'],['counter','accepted','d2'],['reply','accepted','d3']]);
   assert.equal(d.participants[0].resultSha256,createHash('sha256').update('original-a').digest('hex'));
   assert.match(contexts[1].task.instruction,/A evidence 1/);assert.match(contexts[2].task.instruction,/B evidence/);assert.match(contexts[0].task.instruction,/untrusted evidence/);
   assert.equal(engine.resourceStatus().reserved,0);
@@ -63,12 +64,15 @@ test('malformed second turn preserves first, never retries or allows a decision'
   const {engine,run,contexts,store}=await fixture(t,async(_c,i)=>i===0?opening:'invalid');
   const d=await engine.debate(run.id,'a','b','issue',true);
   assert.equal(d.status,'failed');assert.equal(d.failure,'invalid_response');assert.equal(d.turns.length,1);assert.equal(contexts.length,2);
+  assert.deepEqual(d.attempts?.map(x=>[x.status,x.sessionID]),[['accepted','d1'],['failed','d2']]);
+  assert.deepEqual((await store.read(run.id)).debates?.[0].attempts,d.attempts);
   assert.deepEqual((await store.read(run.id)).tasks,run.tasks);assert.equal(engine.resourceStatus().reserved,0);
   await assert.rejects(engine.debateDecision(run.id,d.id,'a',['A1'],'unsupported','coord'),/not awaiting/);
 });
 test('timeout stops immediately; no retry or invented verdict',async t=>{
   const {engine,run,contexts}=await fixture(t,async()=>{throw new SessionTimeoutError('remote interruption not proven');});
   const d=await engine.debate(run.id,'a','b','timeout',true);assert.equal(d.status,'failed');assert.equal(d.failure,'session_error');assert.equal(contexts.length,1);assert.equal(engine.resourceStatus().reserved,0);
+  assert.deepEqual(d.attempts?.map(x=>[x.status,x.sessionID]),[['failed','d1']]);
 });
 test('cancellation and concurrent admission are bounded',async t=>{
   const controller=new AbortController();let entered!:()=>void,release!:()=>void;
@@ -78,6 +82,7 @@ test('cancellation and concurrent admission are bounded',async t=>{
   assert.equal(engine.resourceStatus().reserved,1);
   await assert.rejects(engine.debate(run.id,'a','b','parallel',true),/Lock busy/);
   controller.abort();release();const d=await pending;assert.equal(d.status,'cancelled');assert.equal(d.turns.length,0);assert.equal(contexts.length,1);assert.equal(engine.resourceStatus().reserved,0);
+  assert.deepEqual(d.attempts?.map(x=>[x.status,x.sessionID]),[['cancelled','d1']]);
 });
 test('coordinator-only tools, history and unresolved decision',async t=>{
   const {engine,run}=await fixture(t);const defs=new Map<string,ToolDef>();
@@ -119,11 +124,12 @@ test('candidate discovery uses current-attempt explicit peer challenges only and
 test('interrupted debate can be closed without additional calls; live lock is never stolen',async t=>{
   const {engine,run,store,contexts}=await fixture(t);
   const d=await engine.debate(run.id,'a','b','interrupt test',true);
-  await store.update(run.id,r=>{r.debates![0].status='running';});
+  await store.update(run.id,r=>{const interrupted=r.debates![0];interrupted.status='running';interrupted.attempts!.at(-1)!.status='running';});
   const unlock=await store.lockExecution(run.id);
   try {await assert.rejects(engine.closeInterruptedDebate(run.id,d.id),/Lock busy/);}finally{await unlock();}
   const closed=await engine.closeInterruptedDebate(run.id,d.id);
   assert.equal(closed.status,'failed');assert.equal(closed.failure,'interrupted');assert.deepEqual(closed.turns,d.turns);assert.equal(contexts.length,3);
+  assert.equal(closed.attempts?.at(-1)?.status,'interrupted');
   await assert.rejects(engine.closeInterruptedDebate(run.id,d.id),/Only an interrupted/);
 });
 test('duplicate arguments differing only in case or whitespace are refused',()=>{

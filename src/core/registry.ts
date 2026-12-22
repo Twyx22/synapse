@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, writeFile, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -60,7 +60,7 @@ export function reliabilityOf(profile: ModelProfile): Reliability {
 
 export class ModelRegistry {
   private dir: string;
-  constructor(dir: string) { this.dir = dir; void mkdir(dir, { recursive: true, mode: 0o700 }).catch(() => {}); }
+  constructor(dir: string) { this.dir = dir; }
 
   private path(profileId: string): string { return join(this.dir, `model_${safeId(profileId)}.json`); }
 
@@ -108,8 +108,9 @@ export class ModelRegistry {
   }
 
   private async write(profile: ModelProfile): Promise<void> {
+    await mkdir(this.dir, { recursive: true, mode: 0o700 });
     const file = this.path(profile.id);
-    const tmp = `${file}.${Date.now()}.tmp`;
+    const tmp = `${file}.${randomUUID()}.tmp`;
     try {
       await writeFile(tmp, JSON.stringify(profile, null, 2), { flag: "wx", mode: 0o600 });
       await rename(tmp, file);
