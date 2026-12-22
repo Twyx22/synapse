@@ -52,13 +52,20 @@ async function inventory(source: string) {
 function validRecord(group:string,name:string,bytes:Buffer) {
   if(group==='diagnostics'||name==='config.json') return false; // archival only; do not reactivate old model-call settings
   const o=JSON.parse(bytes.toString('utf8'));
-  if(o?.schema!==1 || o.id!==name.slice(0,-5)) return false;
+  if(o?.schema!==1 || typeof o.id!=='string') return false;
+  // Registry keys are user-selected IDs; filenames contain their SHA-256 prefix.
+  const expectedName=group==='registry'?`model_${digest(o.id).slice(0,32)}.json`:`${o.id}.json`;
+  if(name!==expectedName) return false;
   if(group==='') return typeof o.objective==='string' && typeof o.updatedAt==='string' && Array.isArray(o.tasks)&&Array.isArray(o.events)&&Array.isArray(o.messages)&&!!o.options;
   if(group==='evolution') return typeof o.kind==='string'&&typeof o.updatedAt==='string'&&Array.isArray(o.opinions)&&Array.isArray(o.evidence)&&Array.isArray(o.revisionHistory);
-  if(group==='registry') return typeof o.label==='string'&&typeof o.agent==='string'&&!!o.tier&&!!o.useFor;
+  if(group==='registry') return typeof o.agent==='string'&&['economy','standard','reasoning'].includes(o.tier)&&!!o.useFor&&typeof o.useFor==='object'&&!Array.isArray(o.useFor);
   if(group==='policies') return typeof o.area==='string'&&typeof o.status==='string'&&Array.isArray(o.history);
   if(group==='memory') return typeof o.topic==='string'&&typeof o.payload==='string'&&typeof o.createdAt==='string';
-  if(group==='benchmarks') return typeof o.config==='string'&&typeof o.createdAt==='string';
+  if(group==='benchmarks') {
+    const fixture=(f:any)=>f?.schema===1&&typeof f.id==='string'&&/^fixture_[a-f0-9-]{36}$/.test(f.id)&&typeof f.category==='string'&&typeof f.instruction==='string'&&typeof f.createdAt==='string';
+    if(name.startsWith('fixture_')) return fixture(o);
+    return typeof o.createdAt==='string'&&fixture(o.fixture)&&Array.isArray(o.steps)&&Array.isArray(o.controls)&&Array.isArray(o.metrics);
+  }
   return Array.isArray(o.pairs)&&Array.isArray(o.expected)&&typeof o.createdAt==='string';
 }
 async function prepare(loc:Location) {

@@ -39,6 +39,13 @@ export interface PolicyRecord {
   expiresAt?: string;
 }
 
+const POLICY_ID = /^policy_[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+function expiryTime(value: unknown): number | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || !Number.isFinite(Date.parse(value))) throw new Error("Invalid policy expiry");
+  return Date.parse(value);
+}
+
 const FORBIDDEN_IN_POLICY = ["\"review\":false", "review:false", "bypass", "escalatepermission", "skipapproval", "\"permissions\":" ];
 
 function assertSafePayload(policy: Omit<PolicyRecord, "schema" | "id" | "status" | "createdAt" | "updatedAt" | "history">): void {
@@ -53,10 +60,14 @@ export class PolicyStore {
   private dir: string;
   constructor(dir: string) { this.dir = dir; }
 
-  private path(id: string): string { return join(this.dir, `${id}.json`); }
+  private path(id: string): string {
+    if (!POLICY_ID.test(id)) throw new Error("Invalid policy ID");
+    return join(this.dir, `${id}.json`);
+  }
 
   async create(input: Omit<PolicyRecord, "schema" | "id" | "status" | "createdAt" | "updatedAt" | "history"> & { createdBy?: string }): Promise<PolicyRecord> {
     assertSafePayload({ ...input } as never);
+    expiryTime(input.expiresAt);
     const now = new Date().toISOString();
     const record: PolicyRecord = {
       schema: 1, id: `policy_${randomUUID()}`, status: "candidate", createdAt: now, updatedAt: now,
@@ -72,14 +83,19 @@ export class PolicyStore {
     let names: string[] = [];
     try { names = await readdir(this.dir); } catch { return []; }
     const out: PolicyRecord[] = [];
-    for (const name of names.filter(n => n.startsWith("policy_") && n.endsWith(".json")).sort()) {
-      try { out.push(JSON.parse(await readFile(join(this.dir, name), "utf8"))); } catch { /* skip unreadable */ }
+    for (const name of names.filter(n => n.endsWith(".json") && POLICY_ID.test(n.slice(0, -5))).sort()) {
+      const record = await this.get(name.slice(0, -5));
+      if (record) out.push(record);
     }
     return out;
   }
 
   async get(id: string): Promise<PolicyRecord | undefined> {
-    try { return JSON.parse(await readFile(this.path(id), "utf8")); } catch { return undefined; }
+    const path = this.path(id);
+    try {
+      const record = JSON.parse(await readFile(path, "utf8"));
+      return record?.schema === 1 && record.id === id ? record : undefined;
+    } catch { return undefined; }
   }
 
   /** Apply a lifecycle transition. `activate` requires explicit `confirmedBy`. */
@@ -95,8 +111,11 @@ export class PolicyStore {
       expired: ["retired"],
     };
     if (!transitions[record.status]?.includes(to) && record.status !== to) throw new Error(`Illegal transition ${record.status} -> ${to}`);
-    if (record.expiresAt && Date.parse(record.expiresAt) < Date.now() && to === "approved")
-      throw new Error(`Policy ${id} expired at ${record.expiresAt} — renew it explicitly before activation`);
+    if (to === "approved") {
+      const expiresAt = expiryTime(record.expiresAt);
+      if (expiresAt !== undefined && expiresAt <= Date.now())
+        throw new Error(`Policy ${id} expired at ${record.expiresAt} — renew it explicitly before activation`);
+    }
     record.status = to;
     record.updatedAt = new Date().toISOString();
     record.history.push({ at: record.updatedAt, action: to, by: opts.confirmedBy ?? "coordinator", note: opts.note });
