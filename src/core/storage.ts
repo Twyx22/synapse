@@ -76,10 +76,10 @@ async function prepare(loc:Location) {
 }
 export async function storageDoctor(loc:Location) {
   const inspect=async(dir:string)=>{
-    const counts={runs:0,ideas:0,experiments:0,invalid:0,archival:0};
+    const counts={runs:0,ideas:0,experiments:0,other:0,invalid:0,archival:0};
     for(const f of await inventory(dir)) {
       if(f.group==='diagnostics'||f.name==='config.json'){counts.archival++;continue;}
-      try {if(!validRecord(f.group,f.name,await safeRead(f.path))) throw new Error('invalid'); if(!f.group)counts.runs++;else if(f.group==='evolution')counts.ideas++;else counts.experiments++;} catch {counts.invalid++;}
+      try {if(!validRecord(f.group,f.name,await safeRead(f.path))) throw new Error('invalid'); if(!f.group)counts.runs++;else if(f.group==='evolution')counts.ideas++;else if(f.group==='experiments')counts.experiments++;else counts.other++;} catch {counts.invalid++;}
     }
     return counts;
   };
@@ -168,6 +168,6 @@ export async function discoverProjects(dataHome=defaultDataHome()) {
 export async function storageReport(loc:Location, selectedDirectory:string) {
   const d=await storageDoctor(loc);
   const source=selectedDirectory===loc.directory?'persistent':selectedDirectory===loc.legacy?'legacy':'unknown';
-  return {projectId:d.projectId,source,persistent:d.persistent,legacy:d.legacy,initialized:d.initialized,migrationRecorded:d.migrationRecorded,migrationLockPresent:d.migrationLockPresent,lockCounts:{runs:d.locks.runs.length,evolution:d.locks.evolution.length,registry:d.locks.registry.length},
+  return {projectId:d.projectId,source,persistent:d.persistent,legacy:d.legacy,initialized:d.initialized,migrationRecorded:d.migrationRecorded,migrationLockPresent:d.migrationLockPresent,lockCounts:{runs:d.locks.runs.length,evolution:d.locks.evolution.length,registry:d.locks.registry.length,policies:d.locks.policies.length},
     warning: source==='unknown'?'directory_mismatch':d[source].runs===0?'empty_project_history':undefined};
 }

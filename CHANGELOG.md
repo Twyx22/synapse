@@ -3,6 +3,24 @@
 Notable changes by version.
 
 
+## Unreleased — Full code audit
+
+### Fixed
+- Retried workers now receive the reviewer objection, error and previous result; the engine cleared them before building the prompt.
+- Routing: escalation on retry now happens (the attempt number was always read as 0), climbs one declared tier at a time, records reliability per attempt, shows advisory recommendations, and never moves the reviewer off the default agent.
+- `reorganize`: unknown or repeated task ids no longer delete tasks; patch scopes, fixtures, contracts and timeouts are never dropped; raising the session envelope requires authorization; safe during execution.
+- Stopping a completed or failed run no longer rewrites its outcome as cancelled; re-running a finished failed run no longer duplicates events and hooks.
+- A corrupt run or proposal file no longer hides healthy ones; `synapse_doctor` counts unreadable runs.
+- Required handoffs stay retrievable from the inbox behind more than 60 broadcasts.
+- Budgets and routing modes are validated at planning time; `synapse_budget` and `synapse_metrics` reconcile with the ledger, and partial accounting is never reported as compliant.
+- Metrics: completion rate, first-attempt rate and retry overhead (previously negative for never-started tasks). Registry wall time is a true average.
+- Benchmarks read each run's own usage and refuse different plans; experiments refuse pairs with different v2 options.
+- Advisor and allocation use the exact DAG width. Policies cannot be created in an already approved state, and transitions are locked.
+- Interrupted council syntheses can finish. Diagnostics keep redacted log lines parseable, export current proposal kinds and prerelease versions, and select the most recent runs.
+
+### Changed
+- `synapse_benchmark compare` no longer accepts `inputTokens`, `outputTokens` or `costUsd`: one value was applied to every configuration.
+
 ## 2.1.0 — Stable bounded agent disagreement
 
 - Graduates the release candidate after real OpenCode 2.6.6 functional qualification on Arch Linux.

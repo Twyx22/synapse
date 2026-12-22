@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile, rename, readdir, unlink } from "node:fs/promises";
 import { join } from "node:path";
+import { acquireLock } from "./locks.ts";
 
 /**
  * Candidate orchestration policies with explicit lifecycle. A policy is
@@ -66,14 +67,18 @@ export class PolicyStore {
   }
 
   async create(input: Omit<PolicyRecord, "schema" | "id" | "status" | "createdAt" | "updatedAt" | "history"> & { createdBy?: string }): Promise<PolicyRecord> {
-    assertSafePayload({ ...input } as never);
-    expiryTime(input.expiresAt);
+    const { createdBy, ...fields } = input;
+    if (!POLICY_AREAS.includes(fields.area) || typeof fields.title !== "string" || !fields.title.trim()) throw new Error("A policy requires a known area and a title");
+    if (!fields.candidate || typeof fields.candidate !== "object" || Array.isArray(fields.candidate)) throw new Error("A policy requires a candidate payload object");
+    assertSafePayload(fields);
+    expiryTime(fields.expiresAt);
     const now = new Date().toISOString();
     const record: PolicyRecord = {
+      ...fields,
+      // After the caller's fields: lifecycle state can never be supplied as input.
       schema: 1, id: `policy_${randomUUID()}`, status: "candidate", createdAt: now, updatedAt: now,
-      ...input,
-      invariants: ["mandatory reviews preserved", "permissions preserved", "verification level never lowered", ...input.invariants],
-      history: [{ at: now, action: "created", by: input.createdBy ?? "coordinator", note: "candidate — baseline/candidate comparison required before activation" }],
+      invariants: ["mandatory reviews preserved", "permissions preserved", "verification level never lowered", ...fields.invariants],
+      history: [{ at: now, action: "created", by: createdBy ?? "coordinator", note: "candidate — baseline/candidate comparison required before activation" }],
     };
     await this.write(record);
     return record;
@@ -100,6 +105,11 @@ export class PolicyStore {
 
   /** Apply a lifecycle transition. `activate` requires explicit `confirmedBy`. */
   async transition(id: string, to: Exclude<PolicyStatus, "candidate">, opts: { confirmedBy?: string; note?: string } = {}): Promise<PolicyRecord> {
+    this.path(id);
+    const unlock = await acquireLock(this.dir, `${id}.update`, 10000);
+    try { return await this.applyTransition(id, to, opts); } finally { await unlock(); }
+  }
+  private async applyTransition(id: string, to: Exclude<PolicyStatus, "candidate">, opts: { confirmedBy?: string; note?: string }): Promise<PolicyRecord> {
     const record = await this.get(id);
     if (!record) throw new Error(`Unknown policy ${id}`);
     if (to === "approved" && !opts.confirmedBy) throw new Error("Activation/upgrade requires an explicit confirmatory user action");

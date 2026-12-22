@@ -22,12 +22,15 @@ export class FileStore {
     if (parsed.schema !== 1 || parsed.id !== id) throw new SynapseError(`Invalid saved run: ${id}`);
     return parsed;
   }
-  async list(): Promise<{ id: string; objective: string; status: string; updatedAt: string }[]> {
+  async list() { return (await this.inventory()).runs; }
+  /** One corrupt file never hides healthy runs; it is counted instead (see doctor). */
+  async inventory(): Promise<{ runs: { id: string; objective: string; status: string; updatedAt: string }[]; unreadable: number }> {
     await mkdir(this.directory, { recursive: true });
     const names = (await readdir(this.directory)).filter(n => /^run_[a-f0-9-]{36}\.json$/.test(n));
-    const records = await Promise.all(names.map(n => this.read(n.slice(0, -5))));
-    return records.map(({ id, objective, status, updatedAt }) => ({ id, objective, status, updatedAt }))
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    const records = (await Promise.all(names.map(n => this.read(n.slice(0, -5)).catch(() => undefined)))).filter(r => typeof r?.updatedAt === "string") as RunRecord[];
+    return { unreadable: names.length - records.length,
+      runs: records.map(({ id, objective, status, updatedAt }) => ({ id, objective, status, updatedAt }))
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) };
   }
   private async atomicWrite(record: RunRecord) {
     await mkdir(this.directory, { recursive: true });
@@ -61,7 +64,7 @@ export class FileStore {
             runId: id, taskId: evt.taskId,
             // Ordinary event descriptions can contain reviewer conclusions or private project content.
             // Record only categories; raw reviewer feedback stays in the private run.
-            ...(evt.type === "task.exact_rejected" || evt.type === "task.contract_error" || evt.type === "task.error" || evt.type === "task.provider_error" || evt.type === "task.review_rejected" || evt.type === "evolution.error"
+            ...(evt.type === "task.exact_rejected" || evt.type === "task.contract_error" || evt.type === "task.error" || evt.type === "task.provider_error" || evt.type === "task.review_rejected" || evt.type === "task.review_protocol_error" || evt.type === "evolution.error"
               ? { errorCategory: errorCategory(evt.detail) } : {}),
           });
         }

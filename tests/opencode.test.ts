@@ -83,7 +83,7 @@ test('retry prompt carries the reviewer objection and previous result', async ()
     prompt:async({text})=>{captured=text;}, wait:async()=>{}, context:async()=>[{role:'assistant',text:'revised'}], interrupt:async()=>{},
   };
   const adapter=new OpenCodeAdapter(mock);
-  await adapter.execute({runId:'r',objective:'fix',task:{id:'a',title:'a',instruction:'inspect',role:'engineer',dependsOn:[],priority:0,review:true,maxAttempts:2,status:'running',attempts:2,error:'Review rejected: missing test',reviewResult:'missing test',result:'previous analysis'},dependencies:[],messages:[],signal:new AbortController().signal});
+  await adapter.execute({runId:'r',objective:'fix',task:{id:'a',title:'a',instruction:'inspect',role:'engineer',dependsOn:[],priority:0,review:true,maxAttempts:2,status:'running',attempts:2},previousAttempt:{error:'Review rejected: missing test',review:'missing test',result:'previous analysis'},dependencies:[],messages:[],signal:new AbortController().signal});
   assert.match(captured,/Attempt: 2\/2/);
   assert.match(captured,/missing test/);
   assert.match(captured,/previous analysis/);

@@ -34,16 +34,16 @@ export function efficiencyMetrics(input: RunMetricsInput): Metric[] {
 
   const m: Metric[] = [];
   m.push({ name: "verified_success_rate", value: tasks.length ? verified.length / tasks.length : null, denominator: tasks.length, provenance: tasks.length ? "observed" : "unavailable" });
-  m.push({ name: "task_completion_rate", value: tasks.length ? done.length / tasks.length : null, denominator: tasks.length, provenance: tasks.length ? "observed" : "unavailable" });
+  m.push({ name: "task_completion_rate", value: tasks.length ? tasks.filter(t => t.status === "completed").length / tasks.length : null, denominator: tasks.length, provenance: tasks.length ? "observed" : "unavailable" });
   m.push({ name: "failure_rate", value: tasks.length ? failed.length / tasks.length : null, denominator: tasks.length, provenance: tasks.length ? "observed" : "unavailable" });
-  const firstAttempt = tasks.filter(t => (t.attempts ?? 0) === 1 && (t.status === "completed" || (t.verificationEvidence?.passed ?? false)));
+  const firstAttempt = tasks.filter(t => t.attempts === 1 && t.status === "completed");
   const completed = tasks.filter(t => t.status === "completed");
-  m.push({ name: "first_attempt_success_rate", value: completed.length ? firstAttempt.length / completed.length : null, denominator: completed.length, provenance: "observed" });
+  m.push({ name: "first_attempt_success_rate", value: completed.length ? firstAttempt.length / completed.length : null, denominator: completed.length, provenance: completed.length ? "observed" : "unavailable" });
   const reviews = run.events.filter(e => e.type === "task.review").length;
   const rejections = run.events.filter(e => e.type === "task.review_rejected").length;
   m.push({ name: "review_rejection_rate", value: reviews ? rejections / reviews : null, denominator: reviews, provenance: reviews ? "observed" : "unavailable" });
-  const totalAttempts = tasks.reduce((n, t) => n + (t.attempts ?? 0), 0);
-  m.push({ name: "retry_overhead", value: tasks.length ? (totalAttempts - tasks.length) / tasks.length : null, denominator: tasks.length, provenance: "observed", note: "extra starts per task" });
+  const extraAttempts = tasks.reduce((n, t) => n + Math.max(0, (t.attempts ?? 0) - 1), 0); // never-started tasks are not negative retries
+  m.push({ name: "retry_overhead", value: tasks.length ? extraAttempts / tasks.length : null, denominator: tasks.length, provenance: "observed", note: "extra starts per task" });
   const routingEvents = run.events.filter(e => e.type === "routing.decision");
   const escalations = routingEvents.filter(e => e.detail.startsWith("escalate")).length;
   m.push({ name: "model_escalation_rate", value: routingEvents.length ? escalations / routingEvents.length : null, denominator: routingEvents.length, provenance: routingEvents.length ? "observed" : "unavailable" });
@@ -54,9 +54,7 @@ export function efficiencyMetrics(input: RunMetricsInput): Metric[] {
   m.push({ name: "tokens_per_successful_task", value: tokensKnown && done.length ? tokens / done.length : null, denominator: done.length, provenance: tokensKnown ? input.usage!.provenance === "estimate" ? "estimate" : "observed" : "unavailable" });
   m.push({ name: "cost_per_successful_task", value: input.usage?.costUsd !== undefined && done.length ? input.usage.costUsd / done.length : null, denominator: done.length, provenance: input.usage?.costUsd !== undefined ? input.usage.provenance === "estimate" ? "estimate" : "observed" : "unavailable", note: "reported usage, not a bill" });
   m.push({ name: "wall_time_ms_per_successful_task", value: wallMs !== undefined && done.length ? Math.round(wallMs / done.length) : null, denominator: done.length, provenance: wallMs !== undefined ? "observed" : "unavailable" });
-  const dup = input.usage?.inputTokens;
   m.push({ name: "context_duplication_ratio", value: null, provenance: "unavailable", note: "requires per-session input telemetry; reported null until the host exposes it" });
-  void dup;
   m.push({ name: "memory_reuse_rate", value: input.memoryReuse ?? null, provenance: input.memoryReuse !== undefined ? "observed" : "unavailable" });
   if (input.budgetCompliant !== undefined) m.push({ name: "budget_compliance", value: input.budgetCompliant === null ? null : input.budgetCompliant ? 1 : 0, provenance: "observed", note: input.budgetCompliant === null ? "incomplete accounting" : undefined });
   return m;

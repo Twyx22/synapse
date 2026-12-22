@@ -16,6 +16,7 @@ export interface ObservedStats {
   successes: number;
   failures: number;
   avgWallMs?: number;
+  wallSamples?: number;          // attempts behind avgWallMs (absent on older records)
   inputTokens?: number;
   outputTokens?: number;
   provenance: "observed" | "estimate";
@@ -49,8 +50,6 @@ export interface Reliability {
   provenance: "observed" | "unknown";
 }
 
-const TIER_RANK: Record<ModelProfile["tier"], number> = { economy: 0, standard: 1, reasoning: 2 };
-
 const safeId = (profileId: string) => createHash("sha256").update(profileId).digest("hex").slice(0, 32);
 
 export function reliabilityOf(profile: ModelProfile): Reliability {
@@ -76,7 +75,9 @@ export class ModelRegistry {
   }
 
   async get(profileId: string): Promise<ModelProfile | undefined> {
-    try { return JSON.parse(await readFile(this.path(profileId), "utf8")); } catch { return undefined; }
+    try { return JSON.parse(await readFile(this.path(profileId), "utf8")); }
+    // Only absence means "undeclared": treating a damaged profile as missing would overwrite its history.
+    catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined; throw error; }
   }
 
   /** DECLARED data is written only through this user-driven upsert. */
@@ -105,10 +106,15 @@ export class ModelRegistry {
       const o: ObservedStats = profile.observed ?? { attempts: 0, successes: 0, failures: 0, provenance: "observed", lastAt: "" };
       o.attempts += 1;
       if (reading.success) o.successes += 1; else o.failures += 1;
-      if (reading.wallMs !== undefined) o.avgWallMs = o.avgWallMs === undefined ? reading.wallMs : Math.round((o.avgWallMs + reading.wallMs) / 2);
+      if (reading.wallMs !== undefined) {
+        const samples = o.wallSamples ?? (o.avgWallMs === undefined ? 0 : 1);
+        o.avgWallMs = ((o.avgWallMs ?? 0) * samples + reading.wallMs) / (samples + 1);
+        o.wallSamples = samples + 1;
+      }
       if (reading.inputTokens !== undefined) o.inputTokens = (o.inputTokens ?? 0) + reading.inputTokens;
       if (reading.outputTokens !== undefined) o.outputTokens = (o.outputTokens ?? 0) + reading.outputTokens;
-      o.provenance = reading.provenance ?? "observed";
+      // One estimated reading taints the totals: they cannot become "observed" again.
+      if (reading.provenance === "estimate") o.provenance = "estimate";
       o.lastAt = new Date().toISOString();
       await this.write({ ...profile, observed: o });
     } finally { await unlock(); }

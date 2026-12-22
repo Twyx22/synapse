@@ -75,7 +75,11 @@ export async function route(task: Pick<TaskRecord, "id" | "attempts" | "review">
       return { ...base, profileId: chosen.p.id, agent: chosen.p.agent, action: "route", provenance: measured.length ? "observed" : "estimate", reason: `attempt ${attempt} reuses tier without escalation (maxEscalations=${constraints.maxEscalations ?? 1}); ${relNote}` };
     }
     if (attempt > 1 && (constraints.maxEscalations ?? 1) >= attempt - 1) {
-      const higher = withReliability.filter(x => TIER_RANK[x.p.tier] > TIER_RANK[chosen.p.tier]).sort((a, b) => sortKey(a) - sortKey(b))[0];
+      // One declared tier per failed attempt, never a jump straight to the top.
+      const above = withReliability.filter(x => TIER_RANK[x.p.tier] > TIER_RANK[chosen.p.tier]).sort((a, b) => TIER_RANK[a.p.tier] - TIER_RANK[b.p.tier]);
+      const tiers = [...new Set(above.map(x => x.p.tier))];
+      const target = tiers[Math.min(attempt - 1, tiers.length) - 1];
+      const higher = above.find(x => x.p.tier === target);
       if (higher) return { ...base, profileId: higher.p.id, agent: higher.p.agent, action: "escalate", provenance: measured.length ? "observed" : "estimate", reason: `attempt ${attempt} follows a failing attempt: escalate one tier to ${higher.p.id} (max ${constraints.maxEscalations ?? 1}); ${relNote}` };
     }
     return { ...base, profileId: chosen.p.id, agent: chosen.p.agent, action: "route", provenance: measured.length ? "observed" : "estimate", reason: `mode ${constraints.mode}: profile ${chosen.p.id}, tier ${chosen.p.tier}; ${relNote}` };

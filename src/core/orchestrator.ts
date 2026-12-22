@@ -1,15 +1,15 @@
 import { conductDebate, decideDebate, debateCandidates, closeInterruptedDebate } from "./debate.ts";
 import { ProviderSessionError } from "./provider.ts";
+import { createHash } from "node:crypto";
 import { assertSessionBudget, sessionEnvelope, exactCheck } from "./lean.ts";
-import { estimateGraph, assertGraphBudget, type HierarchicalBudgets } from "./budget.ts";
-import { route, toTrace, type RouteMode, type RouteTrace } from "./router.ts";
+import { estimateGraph, assertGraphBudget, assertBudgets, type HierarchicalBudgets } from "./budget.ts";
+import { route, toTrace, assertRoutingConstraints, type RouteMode, type RouteTrace } from "./router.ts";
 import type { ModelRegistry } from "./registry.ts";
-import { outcomeFor } from "./verification.ts";
 import { analyzeTask } from "./advisor.ts";
 import { topology } from "./topology.ts";
 import { ExperimentStore } from "./experiments.ts";
 import { extractPatch } from "./contributions.ts";
-import type { AgentAdapter, AgentContext, MessageType, RunRecord, TaskRecord, TaskSpec, TeamMessage } from "./types.ts";
+import type { AgentAdapter, AgentContext, MessageType, PreviousAttempt, RunRecord, TaskRecord, TaskSpec, TeamMessage } from "./types.ts";
 import { SynapseError, SessionTimeoutError } from "./types.ts";
 import { FileStore } from "./store.ts";
 import { newRun, validatePlan } from "./validate.ts";
@@ -46,6 +46,8 @@ export class Synapse {
 
   async plan(objective: string, specs: TaskSpec[], concurrency = 2, sessionBudget?: number, v2?: { routing?: RouteMode; budgets?: HierarchicalBudgets }): Promise<RunRecord> {
     const run = newRun(objective, specs, concurrency, sessionBudget);
+    if (v2?.routing !== undefined) assertRoutingConstraints({ mode: v2.routing, allowedAgents: [] });
+    if (v2?.budgets !== undefined) assertBudgets(v2.budgets);
     if (v2) { run.options.v2 = { ...(v2.budgets ? { budgets: v2.budgets } : {}), ...(v2.routing ? { routing: v2.routing } : {}) }; }
     await this.store.create(run);
     return clone(run);
@@ -123,11 +125,11 @@ export class Synapse {
       },
     };
   }
-  private async doTask(id: string, taskId: string, signal: AbortSignal) {
+  private async doTask(id: string, taskId: string, signal: AbortSignal, previousAttempt?: PreviousAttempt) {
     const current = await this.get(id);
     const task = current.tasks.find(t => t.id === taskId)!;
     if (signal.aborted || current.status === "cancelled") return;
-    const context = this.makeContext(current, task, signal);
+    const context: AgentContext = { ...this.makeContext(current, task, signal), ...(previousAttempt ? { previousAttempt } : {}) };
     let attemptFinished = false;
     try {
       const response = await this.adapter.execute(context);
@@ -164,7 +166,7 @@ export class Synapse {
             record.status = record.attempts < record.maxAttempts ? "pending" : "failed";
             record.error = "Exact fixture mismatch";
             record.endedAt = new Date().toISOString();
-                return;
+            return;
           }
         }
         record.status = record.review ? "review" : "completed";
@@ -192,11 +194,12 @@ export class Synapse {
         } else if (verdict.approved) {
           record.status = "completed";
           record.endedAt = new Date().toISOString();
-            event(run, "task.verified", verdict.reason, taskId);
+          event(run, "task.verified", verdict.reason, taskId);
         } else {
           record.status = record.attempts < record.maxAttempts ? "pending" : "failed";
           record.error = `Review rejected: ${verdict.reason.slice(0, 2000)}`;
-            event(run, "task.review_rejected", record.error, taskId);
+          record.endedAt = new Date().toISOString();
+          event(run, "task.review_rejected", record.error, taskId);
         }
       });
     } catch (error) {
@@ -244,15 +247,17 @@ export class Synapse {
    * or budgets, and any budget-raising change requires explicit authorization.
    */
   async reorganize(id: string, ops: { merge: string[][] }, opts: { authorize?: boolean } = {}): Promise<RunRecord> {
-    if (ops.merge?.flatMap(g => g).some(x => typeof x !== "string" || !x)) throw new SynapseError("Invalid merge groups");
+    if (!Array.isArray(ops?.merge) || !ops.merge.length || ops.merge.some(g => !Array.isArray(g) || g.some(x => typeof x !== "string" || !x))) throw new SynapseError("Invalid merge groups");
     return this.store.update(id, run => {
       if (run.status !== "planned" && run.status !== "running") throw new SynapseError("Reorganization only applies to planned or running graphs");
       const status = (tid: string) => run.tasks.find(t => t.id === tid)?.status;
-      const pending = (tid: string) => status(tid) === "pending" || status(tid) === undefined;
       const used = new Set<string>();
       for (const group of ops.merge) {
         if (group.length < 2) throw new SynapseError("A merge group needs at least two tasks");
-        if (!group.every(pending)) throw new SynapseError("Merge allowed only for tasks still pending (never running or reviewed)");
+        if (new Set(group).size !== group.length) throw new SynapseError("A merge group lists the same task twice");
+        const unknown = group.find(tid => status(tid) === undefined);
+        if (unknown !== undefined) throw new SynapseError(`Unknown task in merge group: ${unknown}`);
+        if (!group.every(tid => status(tid) === "pending")) throw new SynapseError("Merge allowed only for tasks still pending (never running or reviewed)");
         if (group.some(tid => used.has(tid))) throw new SynapseError("A task appears in two merge groups");
         group.forEach(tid => used.add(tid));
       }
@@ -261,19 +266,25 @@ export class Synapse {
         const owner = ops.merge.find(g => g.includes(task.id));
         if (!owner || owner[0] !== task.id) { if (!used.has(task.id)) next.push(task); continue; }
         const parts = owner.map(tid => run.tasks.find(t => t.id === tid)!);
-        const mergedId = `m${parts.length}x${parts[0].id.slice(0, 6)}_${String(Math.abs([...parts.map(p => p.id)].join("|").length))}`.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+        // Obligations are never dropped silently: refuse what one merged task cannot represent.
+        if (parts.some(p => p.patch)) throw new SynapseError("Patch tasks cannot be merged: each keeps its own reviewed base and file scope");
+        const fixtures = parts.flatMap(p => p.verification ? [p.verification] : []);
+        if (new Set(fixtures.map(f => f.expected.trim())).size > 1) throw new SynapseError("Tasks with different exact fixtures cannot be merged");
+        const verification = fixtures[0];
+        const timeoutSeconds = parts.some(p => p.timeoutSeconds !== undefined) ? Math.max(...parts.map(p => p.timeoutSeconds ?? 600)) : undefined;
+        const mergedId = `m${parts.length}x${parts[0].id.slice(0, 6)}_${createHash("sha256").update(parts.map(p => p.id).join("|")).digest("hex").slice(0, 8)}`;
         const conflict = next.some(t => t.id === mergedId) || run.tasks.some(t => t.id === mergedId && !owner.includes(t.id));
         if (conflict) throw new SynapseError(`Merged id conflict: ${mergedId}`);
         const mergedInstructions = parts.map(p => `[from ${p.id}] ${p.instruction}`).join("\n");
         const mergeContract = () => {
-          const contract: { requireSubmit: true; sendTo?: string[]; receiveFrom?: string[] } = { requireSubmit: true };
+          const contract: { requireSubmit?: boolean; sendTo?: string[]; receiveFrom?: string[] } = parts.some(p => p.contract?.requireSubmit) ? { requireSubmit: true } : {};
           const sendTo = [...new Set(parts.flatMap(p => p.contract?.sendTo ?? []))].filter(x => !owner.includes(x));
           const receiveFrom = [...new Set(parts.flatMap(p => p.contract?.receiveFrom ?? []))].filter(x => !owner.includes(x));
           if (sendTo.length) contract.sendTo = sendTo;
           if (receiveFrom.length) contract.receiveFrom = receiveFrom;
           return contract;
         };
-        const needContract = parts.some(p => p.contract?.requireSubmit);
+        const needContract = parts.some(p => p.contract);
         const merged: typeof task = {
           id: mergedId, title: parts.map(p => p.title).join(" + ").slice(0, 200),
           instruction: mergedInstructions,
@@ -282,13 +293,18 @@ export class Synapse {
           review: parts.some(p => p.review ?? true), // reviews are never weakened by a merge
           maxAttempts: Math.max(...parts.map(p => p.maxAttempts ?? 2)),
           status: "pending", attempts: 0,
-          ...(task.verification ? { verification: task.verification } : {}),
+          ...(verification ? { verification } : {}),
+          ...(timeoutSeconds !== undefined ? { timeoutSeconds } : {}),
           ...(needContract ? { contract: mergeContract() } : {}),
           mergedFrom: parts.map(p => p.id),
         };
         next.push(merged);
         event(run, "graph.revision", `Merged ${owner.join("+")} into ${mergedId} (provenance kept; inverse = restore tasks ${owner.join(",")}); authorize=${Boolean(opts.authorize)}`);
       }
+      const before = sessionEnvelope(run.tasks), after = sessionEnvelope(next);
+      if (after > before && opts.authorize !== true) throw new SynapseError(`Merge raises the session envelope from ${before} to ${after}; explicit authorization required`);
+      assertSessionBudget(after, run.options.sessionBudget);
+      if (run.options.v2?.budgets) assertGraphBudget(run.options.v2.budgets, estimateGraph(run.options.v2.budgets, next));
       run.tasks = next.sort((a, b) => a.id.localeCompare(b.id));
       // Full graph integrity re-check on the merged shape (cycles, unknown deps, contract peers).
       void validatePlan(run.objective, next.map(t => ({
@@ -311,6 +327,8 @@ export class Synapse {
     const experimental = await new ExperimentStore(this.store).isRegistered(id);
     if (this.active.has(id)) throw new SynapseError("Run is already executing");
     if (initial.status === "completed") return initial;
+    // Every task already has a final outcome: replaying would only duplicate events and hooks.
+    if (initial.status === "failed" && initial.tasks.every(t => terminal.has(t.status))) return initial;
     assertSessionBudget(sessionEnvelope(initial.tasks), initial.options.sessionBudget);
     if (initial.options.v2?.budgets) assertGraphBudget(initial.options.v2.budgets, estimateGraph(initial.options.v2.budgets, initial.tasks));
     if (initial.status === "cancelled") throw new SynapseError("Cancelled runs cannot restart");
@@ -345,7 +363,7 @@ export class Synapse {
         // Crash recovery: running/review means an orphaned previous execution.
         for (const task of run!.tasks) {
           if (task.status === "running" || task.status === "review") {
-            task.status = task.attempts < task.maxAttempts ? "pending" : "failed";
+            this.releaseInterrupted(task);
             event(run!, "task.recovered", "Reset orphaned task after interruption", task.id);
           }
         }
@@ -362,7 +380,8 @@ export class Synapse {
           await this.store.update(id, run => {
             if (run.status === "cancelled" || controller.signal.aborted) return;
             for (const spec of blocked) {
-              const task = run!.tasks.find(t => t.id === spec.id)!;
+              const task = run!.tasks.find(t => t.id === spec.id);
+              if (task?.status !== "pending") continue; // merged by reorganize() since the snapshot
               task.status = "blocked";
               event(run!, "task.blocked", "Dependency failed", task.id);
             }
@@ -384,18 +403,23 @@ export class Synapse {
         }
         // v2 routing: computed BEFORE dispatch; absent options.v2 => no trace, v1 identical.
         const routingTraces = new Map<string, RouteTrace>();
-        if (initial.options.v2?.routing && this.routing && this.routing.mode !== "disabled") {
+        const routeMode = initial.options.v2 && (initial.options.v2.routing ?? this.routing?.mode);
+        if (routeMode && routeMode !== "disabled" && this.routing && this.routing.mode !== "disabled") {
           for (const entry of ready) {
-            const task = initial.tasks.find(t => t.id === entry.id)!;
-            const decision = await route(task, analyzeTask(task), this.routing.registry, { mode: initial.options.v2.routing, allowedAgents: this.routing.allowedAgents, maxEscalations: this.routing.maxEscalations });
-            if (decision.action === "route" || decision.action === "escalate") routingTraces.set(entry.id, toTrace(decision));
+            // Route the attempt about to start, from live state: `initial` predates retries and merges.
+            const decision = await route({ ...entry, attempts: entry.attempts + 1 }, analyzeTask(entry), this.routing.registry, { mode: routeMode, allowedAgents: this.routing.allowedAgents, maxEscalations: this.routing.maxEscalations });
+            if (["route", "escalate", "recommend"].includes(decision.action)) routingTraces.set(entry.id, toTrace(decision));
             void this.store.logger?.log("info", "routing.decision", { runId: id, taskId: entry.id, mode: decision.mode, action: decision.action, profileId: decision.profileId, provenance: decision.provenance, reason: decision.reason.slice(0, 200) });
           }
         }
+        const startedTasks: { id: string; attempt: number; previous?: PreviousAttempt; profileId?: string }[] = [];
         await this.store.update(id, run => {
           if (run!.status === "cancelled" || controller.signal.aborted) return;
           for (const entry of ready) {
-            const task = run!.tasks.find(t => t.id === entry.id)!;
+            const task = run!.tasks.find(t => t.id === entry.id);
+            if (task?.status !== "pending") continue; // merged by reorganize() since the snapshot
+            // Keep the feedback a retry must address before clearing the previous outcome.
+            const previous = task.attempts > 0 ? { error: task.error, review: task.reviewResult, result: task.result } : undefined;
             task.attempts++;
             task.verificationEvidence = undefined;
             task.failureSource = undefined;
@@ -406,6 +430,7 @@ export class Synapse {
             task.reviewerSession = undefined;
             if (task.contract) task.contractEvidence = { attempt: task.attempts, sentTo: [], receivedFrom: [] };
             const trace = routingTraces.get(entry.id);
+            startedTasks.push({ id: task.id, attempt: task.attempts, previous, ...(trace?.agentApplied && trace.profileId ? { profileId: trace.profileId } : {}) });
             task.routing = trace;
             task.verificationOutcome = undefined;
             task.status = "running";
@@ -416,8 +441,13 @@ export class Synapse {
           }
         });
         if (controller.signal.aborted || (await this.get(id)).status === "cancelled") break;
-        for (const task of ready) {
-          const work = this.doTask(id, task.id, controller.signal)
+        for (const task of startedTasks) {
+          const work = this.doTask(id, task.id, controller.signal, task.previous)
+            .then(async () => {
+              if (!task.profileId) return;
+              try { await this.observeRouted(id, task.id, task.attempt, task.profileId, controller.signal); }
+              catch { void this.store.logger?.log("warn", "routing.observation_error", { runId: id, taskId: task.id }); }
+            })
             .then(() => ({ id: task.id }), error => ({ id: task.id, error }));
           running.set(task.id, work);
         }
@@ -450,12 +480,28 @@ export class Synapse {
     }
   }
 
+  private releaseInterrupted(task: TaskRecord) {
+    task.status = task.attempts < task.maxAttempts ? "pending" : "failed";
+    if (task.status !== "failed") return;
+    task.error = "Interrupted with no attempts remaining";
+    task.endedAt = new Date().toISOString();
+  }
+
+  /** Feed routing reliability from finished attempts. Provider outages say nothing about the profile. */
+  private async observeRouted(id: string, taskId: string, attempt: number, profileId: string, signal: AbortSignal) {
+    if (!this.routing || signal.aborted) return;
+    const task = (await this.get(id)).tasks.find(t => t.id === taskId);
+    if (!task || task.attempts !== attempt || task.failureSource || !["completed", "failed", "pending"].includes(task.status)) return;
+    const wallMs = task.startedAt && task.endedAt ? Date.parse(task.endedAt) - Date.parse(task.startedAt) : NaN;
+    await this.routing.registry.recordObservation(profileId, { success: task.status === "completed", ...(wallMs >= 0 ? { wallMs } : {}) });
+  }
+
   private async resetInterrupted(id: string) {
     await this.store.update(id, run => {
       if (run.status !== "running") return;
       run.status = "planned";
       for (const task of run.tasks) {
-        if (task.status === "running" || task.status === "review") task.status = task.attempts < task.maxAttempts ? "pending" : "failed";
+        if (task.status === "running" || task.status === "review") this.releaseInterrupted(task);
       }
       event(run, "run.interrupted", "Execution interrupted; remaining work can be resumed");
     });
@@ -470,6 +516,7 @@ export class Synapse {
   private async stopOwned(id: string): Promise<RunRecord> {
     this.active.get(id)?.abort();
     await this.store.update(id, run => {
+      if (run.status === "completed" || run.status === "failed" || run.status === "cancelled") return; // a recorded outcome is final
       run!.status = "cancelled";
       for (const task of run!.tasks) if (!terminal.has(task.status)) task.status = "cancelled";
       event(run!, "run.cancelled", "Stopped by coordinator");

@@ -29,7 +29,7 @@ function canonical(v:unknown):unknown {
 }
 /** Do not ignore task order, reviews, deadlines, retries, contracts or instructions. */
 function fingerprint(run:RunRecord) {
-  return hash(JSON.stringify(canonical({objective:run.objective, maxEvents:run.options.maxEvents,maxMessages:run.options.maxMessages,sessionBudget:run.options.sessionBudget,
+  return hash(JSON.stringify(canonical({objective:run.objective, maxEvents:run.options.maxEvents,maxMessages:run.options.maxMessages,sessionBudget:run.options.sessionBudget,v2:run.options.v2,
     tasks:run.tasks.map(t=>({id:t.id,title:t.title,instruction:t.instruction,role:t.role,dependsOn:t.dependsOn,priority:t.priority,review:t.review,maxAttempts:t.maxAttempts,timeoutSeconds:t.timeoutSeconds,contract:t.contract,patch:t.patch,verification:t.verification,toolProfile:t.toolProfile}))})));
 }
 function pristine(run:RunRecord) {

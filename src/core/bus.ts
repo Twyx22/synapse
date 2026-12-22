@@ -10,7 +10,7 @@ export function deliver(run: RunRecord, from: string, to: string, type: MessageT
   if (opts.ackOf !== undefined && !run.messages.some(m => m.id === opts.ackOf)) throw new SynapseError("ackOf references an unknown message");
   if (opts.expiresAt !== undefined && Number.isNaN(Date.parse(opts.expiresAt))) throw new SynapseError("Invalid expiresAt timestamp");
   if (opts.priority !== undefined && !["high", "normal"].includes(opts.priority)) throw new SynapseError("Invalid priority");
-  if (!body.trim() || body.length > 12_000) throw new SynapseError("Empty or oversized message");
+  if (typeof body !== "string" || !body.trim() || body.length > 12_000) throw new SynapseError("Empty or oversized message");
   const message: TeamMessage = { id: randomUUID(), at: new Date().toISOString(), runId: run.id, from, to, type, body,
     ...(opts.ackOf !== undefined ? { ackOf: opts.ackOf } : {}),
     ...(opts.priority !== undefined ? { priority: opts.priority } : {}),
@@ -23,7 +23,14 @@ export function deliver(run: RunRecord, from: string, to: string, type: MessageT
 }
 
 export function inbox(run: RunRecord, recipient: string): TeamMessage[] {
-  return run.messages.filter(m => m.to === "all" || m.to === recipient || m.from === recipient).slice(-60);
+  const relevant = run.messages.filter(m => m.to === "all" || m.to === recipient || m.from === recipient);
+  const selected = new Set(relevant.slice(-60));
+  // A chatty broadcast must not push a contractual handoff out of reach: keep each required sender's latest.
+  for (const sender of run.tasks.find(t => t.id === recipient)?.contract?.receiveFrom ?? []) {
+    const handoff = relevant.filter(m => m.from === sender && m.to === recipient).at(-1);
+    if (handoff) selected.add(handoff);
+  }
+  return relevant.filter(m => selected.has(m));
 }
 
 export function event(run: RunRecord, type: string, detail: string, taskId?: string): void {

@@ -46,6 +46,15 @@ export function redact(value: string): string {
     .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "[REDACTED:IP]");
 }
 
+const SENSITIVE_KEY = /secret|password|token|cookie|authorization|api.?key|private.?key|credential/i;
+/** Redact inside parsed values: a textual pass over the raw line can break its JSON and lose the record. */
+function redactLine(line: string): string {
+  const walk = (value: unknown, key = ""): unknown => typeof value === "string" ? (SENSITIVE_KEY.test(key) ? "[REDACTED:FIELD]" : redact(value))
+    : Array.isArray(value) ? value.map(v => walk(v, key))
+    : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, walk(v, k)])) : value;
+  try { return JSON.stringify(walk(JSON.parse(line))); } catch { return redact(line); }
+}
+
 function sanitize(value: unknown, depth = 0): unknown {
   if (depth > 3) return "[TRUNCATED]";
   if (value instanceof Error) return { name: value.name, message: redact(value.message).slice(0, 2000),
@@ -56,7 +65,7 @@ function sanitize(value: unknown, depth = 0): unknown {
   if (typeof value === "object") {
     const out: Record<string, unknown> = {};
     for (const [key, val] of Object.entries(value as Record<string, unknown>).slice(0, 40)) {
-      out[key] = /secret|password|token|cookie|authorization|api.?key|private.?key|credential/i.test(key)
+      out[key] = SENSITIVE_KEY.test(key)
         ? "[REDACTED:FIELD]" : sanitize(val, depth + 1);
     }
     return out;
@@ -89,7 +98,7 @@ export function exportLogMetadata(raw: string, runId?: string): string {
     failureSource:["retry_hook","terminal_event","terminal_context","host_error","circuit"], toolProfile:["lean"], filterStatus:["applied","required_missing","unsupported","invalid_shape","not_observed","immutable"], role:["worker","review","council","debate"], usageSource:["session_get","context_partial","unavailable"], phase:["prompt","wait","context","created","finished","timeout","result"],
     channel:["submit","submit_review","context"], messageType:["proposal","evidence","question","challenge","handoff","blocker","result","note","improvement"],
     recipientStatusAtSend:["pending","running","review","completed","failed","blocked","cancelled"],
-    kind:["recovery","review_quality","team_feedback","verification","measurement","contract_compliance","review_latency","communication"]
+    kind:["recovery","review_quality","coordination","verification","measurement","team_feedback","late_delivery","contract_compliance","review_latency","token_excess","allocation_mismatch","routing_miss","retry_overhead"]
   };
   const lines: string[] = [];
   for (const line of raw.split("\n")) {
@@ -103,7 +112,7 @@ export function exportLogMetadata(raw: string, runId?: string): string {
         else if (flags.has(key) && typeof value === "boolean") fields[key]=value;
         else if (ids.has(key) && typeof value === "string" && /^[A-Za-z0-9_:-]{1,128}$/.test(value)) fields[key]=value;
         else if (typeof value === "string" && Object.hasOwn(enums,key) && enums[key].includes(value)) fields[key]=value;
-        else if (key === "version" && typeof value === "string" && /^\d+\.\d+\.\d+$/.test(value)) fields[key]=value;
+        else if (key === "version" && typeof value === "string" && /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.]{1,32})?$/.test(value)) fields[key]=value;
         else if (key === "error" && value !== undefined) fields.errorCategory=errorCategory(typeof value === "object" && value !== null && "message" in value ? value.message : value);
         else if (key === "errorCategory" && typeof value === "string" && ["exact_mismatch","review_rejected","review_protocol_error","contract_unmet","session_timeout","empty_result","dependency_failed","unspecified_error",...providerCategories].includes(value)) fields.errorCategory=value;
       }
@@ -137,7 +146,7 @@ export class DiagnosticLogger {
     const safeFields: Record<string, unknown> = {};
     for (const [key, val] of Object.entries(fields)) {
       if (val === undefined || /^(?:objective|prompt|instruction|result|body|content|messages|source|code)$/i.test(key)) continue;
-      safeFields[key] = sanitize(val);
+      safeFields[key] = typeof val === "string" && SENSITIVE_KEY.test(key) ? "[REDACTED:FIELD]" : sanitize(val);
     }
     const entry: LogEntry = { at: new Date().toISOString(), level, event: redact(event).slice(0, 120), fields: safeFields };
     const line = JSON.stringify(entry) + "\n";
@@ -190,7 +199,7 @@ export class DiagnosticLogger {
     const selected: string[] = [];
     let length = 0;
     for (const line of all.slice(-Math.max(1, Math.min(10_000, maxLines))).reverse()) {
-      const safeLine = redact(line);
+      const safeLine = redactLine(line);
       const size = Buffer.byteLength(safeLine) + 1;
       if (length + size > maxBytes) break;
       selected.unshift(safeLine);
@@ -274,10 +283,13 @@ export class DiagnosticReports {
   async build(options: { runId?: string; coordinatorUsage?: unknown } = {}): Promise<ReportResult> {
     await this.logger.flush();
     const warnings: string[] = [];
-    const names = (await readdir(this.dataDirectory).catch(() => []))
+    const available = (await readdir(this.dataDirectory).catch(() => []))
       .filter(name => /^run_[a-f0-9-]{36}\.json$/.test(name))
-      .filter(name => !options.runId || name === `${options.runId}.json`)
-      .slice(0, 300);
+      .filter(name => !options.runId || name === `${options.runId}.json`);
+    // File names are random: keep the most recently written runs, and say what was left out.
+    const dated = await Promise.all(available.map(async name => ({ name, at: (await stat(join(this.dataDirectory, name)).catch(() => ({ mtimeMs: 0 }))).mtimeMs })));
+    const names = dated.sort((a, b) => b.at - a.at || a.name.localeCompare(b.name)).slice(0, 300).map(d => d.name);
+    if (available.length > names.length) warnings.push(`Report limited to the ${names.length} most recent of ${available.length} runs`);
     if (options.runId && !names.length) throw new Error("Requested run not found");
     const runs: DiagnosticRunSummary[] = [];
     const records: RunRecord[] = [];

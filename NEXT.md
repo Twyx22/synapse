@@ -4,7 +4,7 @@ Priorisé impact/effort. Mettre à jour en fin de session.
 
 1. **CodeQL + gitleaks** : vérifier la première run hebdo programmée (CodeQL lundi 05:30 UTC) et que gitleaks ne crie pas sur l'historique.
 2. **Dépendances `@opencode/plugin`** : les CVE transitives sont tenues par `overrides` (tar 8.1.8 / glob 14.0.9 / minimatch 11.0.13). Surveiller les sorties amont : si `@opencode/util` publie des ranges au lieu de versions exactes, retirer les `overrides` devenus inutiles.
-3. **Suite de la qualification** : la paire d'expériences a un quality gate vert si la fixture `f1` est rendue sans outil (pur raisonnement) et >= 3 paires sont exécutées — prérequis de toute recommandation de protocole. Optionnel : hardening `FileStore.list()` (tolérer un fichier corrompu) et sa regression test.
+3. **Suite de la qualification** : la paire d'expériences a un quality gate vert si la fixture `f1` est rendue sans outil (pur raisonnement) et >= 3 paires sont exécutées — prérequis de toute recommandation de protocole.
 
 ## 2.1.0 — portes de sortie de la RC
 

@@ -1,3 +1,4 @@
+import { dagWidth } from "./topology.ts";
 import { mergeCandidates, type TaskIn, type TaskSignals } from "./advisor.ts";
 
 export interface AllocationLimits {
@@ -34,7 +35,7 @@ export interface AllocationPlan {
 
 export function allocate(tasks: TaskIn[], signals: TaskSignals[], limits: AllocationLimits = {}): AllocationPlan {
   const byId = new Map(signals.map(s => [s.id, s]));
-  const independent = new Set(tasks.filter(t => !t.dependsOn?.length).map(t => t.id));
+  const launchable = Math.max(1, dagWidth(tasks));
   const reviewedProtection = new Set(limits.reviewRequiredIds ?? []);
   const redundancies = mergeCandidates(tasks);
 
@@ -56,12 +57,10 @@ export function allocate(tasks: TaskIn[], signals: TaskSignals[], limits: Alloca
   const totalAgents = agents.reduce((n, a) => n + a.agentCount, 0);
   const warnings: AllocationWarning[] = [];
 
-  const idleSlots = limits.maxConcurrency !== undefined && independent.size < limits.maxConcurrency
-    && tasks.every(t => (t.dependsOn?.length ?? 0) > 0 || true)
-    ? Math.max(0, limits.maxConcurrency - Math.max(independent.size, 1)) : 0;
+  const idleSlots = limits.maxConcurrency !== undefined ? Math.max(0, limits.maxConcurrency - launchable) : 0;
   if (idleSlots >= 2) warnings.push({
     kind: "idle_agents",
-    detail: `concurrency ${limits.maxConcurrency} but only ${Math.max(independent.size, 1)} launchable roots`,
+    detail: `concurrency ${limits.maxConcurrency} but at most ${launchable} tasks can ever run together`,
     reason: "reduce concurrency to the launchable width; extra slots admit nothing (estimate)",
     provenance: "estimate",
   });
@@ -69,7 +68,7 @@ export function allocate(tasks: TaskIn[], signals: TaskSignals[], limits: Alloca
   const trivialSiblings = new Map<string, number>();
   for (const t of tasks) {
     const sig = byId.get(t.id);
-    const key = `${(t.dependsOn ?? []).join(",")}`;
+    const key = [...(t.dependsOn ?? [])].sort().join(",");
     if (sig && ["trivial", "simple"].includes(sig.complexity)) trivialSiblings.set(key, (trivialSiblings.get(key) ?? 0) + 1);
   }
   for (const [deps, count] of trivialSiblings) if (count >= 4) warnings.push({

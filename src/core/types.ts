@@ -109,6 +109,8 @@ export interface RunRecord {
   };
 }
 
+export interface PreviousAttempt { error?: string; review?: string; result?: string }
+
 export type AgentContext = {
   runId: string;
   objective: string;
@@ -119,6 +121,8 @@ export type AgentContext = {
   onSession?: (sessionID: string) => void;
   purpose?: "council" | "debate";
   verificationKind?: "exact"; // no expected answer in agent context
+  /** Outcome of the preceding attempt; the task record itself is cleared when a retry starts. */
+  previousAttempt?: PreviousAttempt;
 };
 
 export interface AgentResult { text: string; sessionID?: string; channel?: "submit" | "context" }

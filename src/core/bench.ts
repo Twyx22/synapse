@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile, rename, unlink } from "node:fs/promises";
+import { mkdir, readFile, readdir, writeFile, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
-import type { RunRecord } from "./types.ts";
+import { SynapseError, type RunRecord } from "./types.ts";
 import { efficiencyMetrics } from "./metrics.ts";
 
 /**
@@ -10,7 +10,8 @@ import { efficiencyMetrics } from "./metrics.ts";
  * therefore documented as an external protocol here. Nothing in this module
  * fabricates results: unmeasured configurations stay "not_measured".
  */
-export type BenchConfig = "A_single_agent" | "B_native_subagents" | "C_synapse_v1" | "D_synapse_v2_fixed" | "E_synapse_v2_adaptive";
+export const BENCH_CONFIGS = ["A_single_agent", "B_native_subagents", "C_synapse_v1", "D_synapse_v2_fixed", "E_synapse_v2_adaptive"] as const;
+export type BenchConfig = (typeof BENCH_CONFIGS)[number];
 
 export const BENCH_CATEGORIES = [
   "simple_bug", "complex_bug", "refactoring", "repo_analysis", "feature_dev",
@@ -61,7 +62,8 @@ export class BenchStore {
   constructor(dir: string) { this.dir = dir; }
 
   async saveFixture(fixture: Omit<BenchFixture, "schema" | "id" | "createdAt">): Promise<BenchFixture> {
-    const record: BenchFixture = { schema: 1, id: `fixture_${randomUUID()}`, createdAt: new Date().toISOString(), ...fixture };
+    if (!BENCH_CATEGORIES.includes(fixture.category) || typeof fixture.instruction !== "string" || !fixture.instruction.trim()) throw new SynapseError("A fixture requires a known category and an instruction");
+    const record: BenchFixture = { ...fixture, schema: 1, id: `fixture_${randomUUID()}`, createdAt: new Date().toISOString() };
     await this.write(record.id, record);
     return record;
   }
@@ -87,6 +89,9 @@ export class BenchStore {
   compare(protocol: BenchProtocol, runs: Partial<Record<BenchConfig, { run: RunRecord; usage?: Parameters<typeof efficiencyMetrics>[0]["usage"] }>>): { rows: { config: BenchConfig; metrics: ReturnType<typeof efficiencyMetrics> }[]; comparability: "ok" | "refused"; reason?: string } {
     const entries = Object.entries(runs).filter(([, v]) => v) as [BenchConfig, { run: RunRecord; usage?: Parameters<typeof efficiencyMetrics>[0]["usage"] }][];
     if (entries.length < 2) return { rows: [], comparability: "refused", reason: "need at least two measured configurations" };
+    const plan = (run: RunRecord) => JSON.stringify([run.objective, run.tasks.map(t => [t.id, t.title, t.instruction, t.dependsOn, t.review, t.verification?.expected ?? null]).sort((a, b) => String(a[0]).localeCompare(String(b[0])))]);
+    if (new Set(entries.map(([, { run }]) => run.id)).size !== entries.length) return { rows: [], comparability: "refused", reason: "each configuration needs its own run" };
+    if (new Set(entries.map(([, { run }]) => plan(run))).size > 1) return { rows: [], comparability: "refused", reason: "runs do not execute the same fixture plan" };
     const interval = (run: RunRecord): [number, number] | null => {
       const started = run.events.find(e => e.type === "run.started");
       const finished = run.events.find(e => e.type === "run.finished");
@@ -122,11 +127,9 @@ export class BenchStore {
     let names: string[] = [];
     try { names = await readdir(this.dir); } catch { return []; }
     const out: (BenchProtocol | BenchFixture)[] = [];
-    for (const name of names.sort()) {
+    for (const name of names.filter(n => /^(?:bench|fixture)_[a-f0-9-]{36}\.json$/.test(n)).sort()) {
       try { out.push(JSON.parse(await readFile(join(this.dir, name), "utf8"))); } catch { /* skip */ }
     }
     return out;
   }
 }
-
-import { readdir } from "node:fs/promises";

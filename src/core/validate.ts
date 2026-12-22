@@ -7,11 +7,16 @@ const ID = /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/;
 const stamp = () => new Date().toISOString();
 
 export function validatePlan(objective: string, specs: TaskSpec[], concurrency = 2): TaskRecord[] {
-  if (!objective.trim() || objective.length > 10_000) throw new SynapseError("Objective is empty or too long");
+  if (typeof objective !== "string" || !objective.trim() || objective.length > 10_000) throw new SynapseError("Objective is empty or too long");
   if (!Array.isArray(specs) || specs.length < 1 || specs.length > 64) throw new SynapseError("Plan must have 1 to 64 tasks");
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 8) throw new SynapseError("Concurrency must be 1-8");
   const ids = new Set<string>();
   for (const task of specs) {
+    if (!task || typeof task !== "object" || typeof task.id !== "string") throw new SynapseError("Invalid task entry");
+    if (typeof task.title !== "string" || typeof task.instruction !== "string") throw new SynapseError(`Empty title/instruction for ${task.id}`);
+    if (task.role !== undefined && typeof task.role !== "string") throw new SynapseError(`Invalid role: ${task.id}`);
+    if (task.review !== undefined && typeof task.review !== "boolean") throw new SynapseError(`Invalid review flag: ${task.id}`);
+    if (task.dependsOn !== undefined && (!Array.isArray(task.dependsOn) || task.dependsOn.some(d => typeof d !== "string"))) throw new SynapseError(`Invalid dependsOn: ${task.id}`);
     if (!ID.test(task.id) || ids.has(task.id) || ["all", "coordinator"].includes(task.id)) throw new SynapseError(`Invalid or duplicate task id: ${task.id}`);
     ids.add(task.id);
     if (task.timeoutSeconds !== undefined && (!Number.isInteger(task.timeoutSeconds) || task.timeoutSeconds < 10 || task.timeoutSeconds > 1800)) throw new SynapseError(`Invalid timeoutSeconds: ${task.id}`);

@@ -31,7 +31,7 @@ export async function inspectRun(directory: string, id: string, now = Date.now()
     const id = row.fields.sessionId;
     const s = sessions.get(id) ?? {taskId:safe(row.fields.taskId),sessionId:safe(id),phase:"created",lastAt:row.at};
     s.lastAt = row.at;
-    if (row.fields.role === "worker" || row.fields.role === "review") s.role = row.fields.role;
+    if (["worker","review","council","debate"].includes(String(row.fields.role))) s.role = String(row.fields.role);
     switch (row.event) {
       case "agent.setup.completed": s.setupMs=num(row.fields.durationMs); break;
       case "agent.prompt.started": s.phase="prompt"; break;
@@ -43,7 +43,7 @@ export async function inspectRun(directory: string, id: string, now = Date.now()
       case "agent.result.received": s.channel=safe(row.fields.channel); s.phase="result"; break;
       case "agent.result.context": s.channel="context"; s.phase="result"; break;
       case "agent.review.completed": case "agent.review.protocol_error": case "agent.execute.completed":
-        s.role=row.event.includes("review")?"review":"worker"; s.phase="finished"; s.durationMs=num(row.fields.durationMs); s.completed=true; break;
+        s.role ??= row.event.includes("review")?"review":"worker"; s.phase="finished"; s.durationMs=num(row.fields.durationMs); s.completed=true; break;
     }
     sessions.set(id,s);
   }

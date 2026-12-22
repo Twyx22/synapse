@@ -11,7 +11,7 @@ import {newRun} from '../src/core/validate.ts';
 import {DiagnosticLogger,DiagnosticReports,exportLogMetadata} from '../src/core/diagnostics.ts';
 import {ExperimentStore} from '../src/core/experiments.ts';
 import type {TaskSpec} from '../src/core/types.ts';
-const fixture:TaskSpec={id:'a',title:'Exact',instruction:'Return the integer',review:false,maxAttempts:1,contract:{requireSubmit:true},verification:{kind:'exact',expected:'703'},toolProfile:'lean'};
+const fixture:TaskSpec={id:'a',title:'Exact',instruction:'Return the integer',review:false,maxAttempts:1,contract:{requireSubmit:true},verification:{kind:'exact',expected:'Z703'},toolProfile:'lean'};
 const tools=()=>({synapse_submit:{description:'Submit'},synapse_message:{description:'Message'},synapse_inbox:{description:'Inbox'},read:{description:'private schema'},shell:{description:'Shell'},synapse_execute:{description:'Execute graph'},execute:{description:'Code Mode'}});
 const ctx=(sessionID:string):ToolContext=>({sessionID,tools:tools()});
 test('lean filter only subtracts, preserves submit and both direct communication tools',()=>{
@@ -35,9 +35,9 @@ test('lean profile is opt-in and valid only for exact fixture with explicit subm
 test('end-to-end mock host filters only active lean worker, preserves review and fixture secrecy',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'synapse-toolset-'));let n=0;let adapter:OpenCodeAdapter;const seen:number[]=[];const log=new DiagnosticLogger(join(dir,'diagnostics'));
  const api:SessionApi={create:async()=>({id:`s${++n}`}),switchAgent:async()=>{},update:async()=>{},prompt:async({sessionID,text})=>{
-  assert.ok(!text.includes('703')||sessionID==='s2');const unrelated=ctx('coordinator');adapter.filterTools(unrelated);assert.equal(Object.keys(unrelated.tools).length,7);
+  assert.ok(!text.includes('Z703')||sessionID==='s2');const unrelated=ctx('coordinator');adapter.filterTools(unrelated);assert.equal(Object.keys(unrelated.tools).length,7);
   const e=ctx(sessionID);adapter.filterTools(e);seen.push(Object.keys(e.tools).length);
-  if(sessionID==='s2')adapter.submitReview(sessionID,true,'Reviewed');else adapter.submit(sessionID,'703');
+  if(sessionID==='s2')adapter.submitReview(sessionID,true,'Reviewed');else adapter.submit(sessionID,'Z703');
  },wait:async()=>{},context:async()=>[],interrupt:async()=>{}};
  try{adapter=new OpenCodeAdapter(api,log);adapter.setToolHookAvailable(true);const engine=new Synapse(new FileStore(dir,log),adapter);
   const plan=await engine.plan('fixture',[{...fixture,review:true}],1,3);assert.equal((await engine.run(plan.id)).status,'completed');assert.deepEqual(seen,[3,7]);
@@ -47,8 +47,8 @@ test('end-to-end mock host filters only active lean worker, preserves review and
  }finally{await rm(dir,{recursive:true,force:true});}
 });
 test('experiments reject different tool profiles and diagnostic allowlist exports only counts',async()=>{
- const dir=await mkdtemp(join(tmpdir(),'synapse-toolset-exp-'));try{const store=new FileStore(dir);const engine=new Synapse(store,{execute:async()=>({text:'703',channel:'submit'})});const a=await engine.plan('fixture',[fixture],1),b=await engine.plan('fixture',[{...fixture,toolProfile:undefined}],2);
- await assert.rejects(new ExperimentStore(store).register([{baselineRunId:a.id,candidateRunId:b.id}],[{taskId:'a',text:'703'}],'model'),/identical/);
+ const dir=await mkdtemp(join(tmpdir(),'synapse-toolset-exp-'));try{const store=new FileStore(dir);const engine=new Synapse(store,{execute:async()=>({text:'Z703',channel:'submit'})});const a=await engine.plan('fixture',[fixture],1),b=await engine.plan('fixture',[{...fixture,toolProfile:undefined}],2);
+ await assert.rejects(new ExperimentStore(store).register([{baselineRunId:a.id,candidateRunId:b.id}],[{taskId:'a',text:'Z703'}],'model'),/identical/);
  const raw=JSON.stringify({at:new Date().toISOString(),level:'info',event:'agent.toolset.filtered',fields:{filterStatus:'applied',toolProfile:'lean',toolsBefore:7,toolsAfter:3,schemaCharsBefore:1000,schemaCharsAfter:200,toolNames:['secret'],text:'secret'}});
  assert.deepEqual(JSON.parse(exportLogMetadata(raw)).fields,{filterStatus:'applied',toolProfile:'lean',toolsBefore:7,toolsAfter:3,schemaCharsBefore:1000,schemaCharsAfter:200});
  }finally{await rm(dir,{recursive:true,force:true});}

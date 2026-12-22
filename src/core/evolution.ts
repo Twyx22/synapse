@@ -81,8 +81,9 @@ export class EvolutionStore {
   async list(): Promise<ImprovementProposal[]> {
     await mkdir(this.directory, { recursive: true });
     const files = (await readdir(this.directory)).filter(n => /^idea_[0-9a-f-]{36}\.json$/.test(n));
-    const values = await Promise.all(files.map(file => this.read(file.slice(0, -5))));
-    return values.sort((a,b) => b.updatedAt.localeCompare(a.updatedAt));
+    // A damaged proposal must not stop scanning or hide the readable ones.
+    const values = await Promise.all(files.map(file => this.read(file.slice(0, -5)).catch(() => undefined)));
+    return values.filter(p => p !== undefined).sort((a,b) => b.updatedAt.localeCompare(a.updatedAt));
   }
   async update(id: string, update: (p: ImprovementProposal) => void) {
     const before = this.locks.get(id) ?? Promise.resolve();
@@ -297,7 +298,8 @@ export class EvolutionCouncil {
     try {
       let proposal = await this.store.read(id);
       if (["ready_for_experiment", "rejected"].includes(proposal.status)) return proposal;
-      if (proposal.roundsCompleted >= requestedRounds) return proposal;
+      // Rounds may be complete while the synthesis was interrupted: finish it below without new sessions.
+      if (proposal.roundsCompleted >= requestedRounds && proposal.status === "needs_evidence") return proposal;
       await this.store.update(id, p => { p.status = "deliberating"; });
       for (let round = proposal.roundsCompleted + 1; round <= requestedRounds; round++) {
         if (signal.aborted) throw new SynapseError("Council cancelled");

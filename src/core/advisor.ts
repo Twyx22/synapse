@@ -1,4 +1,5 @@
 import type { TaskRecord } from "./types.ts";
+import { dagWidth } from "./topology.ts";
 
 /** Every number/string of advisor output is a heuristic estimate, never a measurement. */
 export interface TaskSignals {
@@ -86,24 +87,9 @@ export function analyzeTask(task: TaskIn): TaskSignals {
   return { id: task.id, complexity, uncertainty, scope, parallelizable, reasoning, regressionRisk, skills, verification, contextVolume, provenance: "estimate" };
 }
 
-/** Graph width = maximum independent antichain (greedy depth levels — an upper bound is fine for a heuristic). */
-function width(tasks: { id: string; dependsOn?: string[] }[]): number {
-  const byId = new Map(tasks.map(t => [t.id, t]));
-  const depth = (id: string, seen = new Set<string>()): number => {
-    if (seen.has(id)) return 0; // cycles are rejected upstream
-    seen.add(id);
-    const deps = byId.get(id)?.dependsOn ?? [];
-    return deps.length ? 1 + Math.max(...deps.map(d => depth(d, seen))) : 1;
-  };
-  const tasks3 = tasks.map(t => ({ id: t.id, depth: depth(t.id) }));
-  const levels = new Map<number, number>();
-  for (const t of tasks3) levels.set(t.depth, (levels.get(t.depth) ?? 0) + 1);
-  return Math.max(1, ...levels.values());
-}
-
 export function analyzePlan(objective: string, tasks: TaskIn[]): PlanAnalysis {
   const signals = tasks.map(analyzeTask);
-  const w = width(tasks);
+  const w = Math.max(1, dagWidth(tasks));
   const independent = tasks.filter(t => !t.dependsOn?.length).length;
   const maxComplex = Math.max(...signals.map(s => ["trivial", "simple"].includes(s.complexity) ? 0 : s.complexity === "moderate" ? 1 : 2));
   const uncertain = signals.filter(s => s.uncertainty === "high").length;

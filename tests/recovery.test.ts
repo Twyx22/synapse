@@ -145,10 +145,8 @@ test("recovery is fail-closed when the interrupted task exhausted its attempts",
   }
 });
 
-// Documents a KNOWN LIMITATION (current behavior, not a desired guarantee): FileStore.list()
-// reads every run file, so a single corrupt run file rejects the whole listing and hides the
-// healthy runs from list() consumers (doctor surfaces this as run_inventory=unavailable).
-test("known limitation: one corrupt run file rejects the whole FileStore.list()", async () => {
+// Healthy runs stay listed next to a corrupt file; doctor reports the damage as run_inventory=attention.
+test("one corrupt run file is counted, not allowed to hide healthy runs", async () => {
   const dir = await mkdtemp(join(tmpdir(), "synapse-recovery-"));
   try {
     const store = new FileStore(dir);
@@ -156,7 +154,8 @@ test("known limitation: one corrupt run file rejects the whole FileStore.list()"
     const run = await engine.plan("GOOD_RUN", [{ id: "a", title: "a", instruction: "x", review: false }]);
     // Corrupt payload whose file name still matches the run_*.json inventory pattern.
     await writeFile(join(dir, "run_00000000-0000-4000-8000-000000000001.json"), "PRIVATE_CORRUPT");
-    await assert.rejects(store.list(), /Cannot load run/);
+    assert.deepEqual((await store.list()).map(r => r.id), [run.id]);
+    assert.equal((await store.inventory()).unreadable, 1);
     // The healthy run stays individually readable despite the corrupt neighbour.
     assert.equal((await store.read(run.id)).status, "planned");
   } finally {
