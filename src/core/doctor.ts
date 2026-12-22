@@ -12,7 +12,7 @@ export async function doctor(directory:string, storageStatus?:()=>Promise<unknow
    catch{checks.push({name,status:'unavailable'});}
  };
  await check('run_inventory',async()=>{const runs=await new FileStore(directory).list();const statuses:Record<string,number>={};for(const r of runs)statuses[r.status]=(statuses[r.status]??0)+1;return{attention:false,detail:{count:runs.length,statuses}}});
- await check('disk_locks',async()=>{const l=await inspectLocks(directory);return{attention:l.runs.length+l.evolution.length>0,detail:l}});
+ await check('disk_locks',async()=>{const l=await inspectLocks(directory);return{attention:l.runs.length+l.evolution.length+l.registry.length>0,detail:l}});
  if(storageStatus)await check('project_storage',async()=>{const s=await storageStatus() as {persistent?:{invalid:number};legacy?:{invalid:number};migrationLockPresent?:boolean;initialized?:boolean};return{attention:!s.initialized||!!s.migrationLockPresent||!!s.persistent?.invalid||!!s.legacy?.invalid,detail:{initialized:s.initialized,persistent:s.persistent,legacy:s.legacy,migrationLockPresent:s.migrationLockPresent}}});
  await check('economic_ledger',async()=>{const log=new DiagnosticLogger(join(directory,'diagnostics'));const s=await new CostLedger(directory).summary(await log.recent());const l=s.ledger;return{attention:!!(l.invalidRecords||l.unavailable||l.retainedWriteErrors||l.unfinished),detail:{...l,observedSessions:s.total.sessions}}});
  if(resources)await check('local_resources',async()=>({attention:false,detail:resources()}));

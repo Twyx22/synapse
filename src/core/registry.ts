@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, writeFile, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
+import { acquireLock } from "./locks.ts";
 
 /**
  * Durable model registry. DECLARED data comes from the user (pricing, context
@@ -80,31 +81,37 @@ export class ModelRegistry {
 
   /** DECLARED data is written only through this user-driven upsert. */
   async upsertDeclared(profileId: string, patch: Omit<ModelProfile, "schema" | "id" | "observed"> & { declared?: Partial<ModelProfile["declared"]> }): Promise<ModelProfile> {
-    const existing = await this.get(profileId);
-    const next: ModelProfile = {
-      schema: 1, id: profileId,
-      agent: patch.agent, tier: patch.tier, useFor: patch.useFor,
-      ...(patch.declared || existing?.declared ? {
-        declared: { provenance: "declared", ...existing?.declared, ...patch.declared, declaredAt: patch.declared?.declaredAt ?? existing?.declared?.declaredAt ?? new Date().toISOString() },
-      } : {}),
-      ...(existing?.observed ? { observed: existing.observed } : {}),
-    };
-    await this.write(next);
-    return next;
+    const unlock = await acquireLock(this.dir, `model_${safeId(profileId)}.update`, 10000);
+    try {
+      const existing = await this.get(profileId);
+      const next: ModelProfile = {
+        schema: 1, id: profileId,
+        agent: patch.agent, tier: patch.tier, useFor: patch.useFor,
+        ...(patch.declared || existing?.declared ? {
+          declared: { provenance: "declared", ...existing?.declared, ...patch.declared, declaredAt: patch.declared?.declaredAt ?? existing?.declared?.declaredAt ?? new Date().toISOString() },
+        } : {}),
+        ...(existing?.observed ? { observed: existing.observed } : {}),
+      };
+      await this.write(next);
+      return next;
+    } finally { await unlock(); }
   }
 
   async recordObservation(profileId: string, reading: { success: boolean; wallMs?: number; inputTokens?: number; outputTokens?: number; provenance?: ObservedStats["provenance"] }): Promise<void> {
-    const profile = await this.get(profileId);
-    if (!profile) return; // observations only attached to declared profiles — no phantom models
-    const o: ObservedStats = profile.observed ?? { attempts: 0, successes: 0, failures: 0, provenance: "observed", lastAt: "" };
-    o.attempts += 1;
-    if (reading.success) o.successes += 1; else o.failures += 1;
-    if (reading.wallMs !== undefined) o.avgWallMs = o.avgWallMs === undefined ? reading.wallMs : Math.round((o.avgWallMs + reading.wallMs) / 2);
-    if (reading.inputTokens !== undefined) o.inputTokens = (o.inputTokens ?? 0) + reading.inputTokens;
-    if (reading.outputTokens !== undefined) o.outputTokens = (o.outputTokens ?? 0) + reading.outputTokens;
-    o.provenance = reading.provenance ?? "observed";
-    o.lastAt = new Date().toISOString();
-    await this.write({ ...profile, observed: o });
+    const unlock = await acquireLock(this.dir, `model_${safeId(profileId)}.update`, 10000);
+    try {
+      const profile = await this.get(profileId);
+      if (!profile) return; // observations only attached to declared profiles — no phantom models
+      const o: ObservedStats = profile.observed ?? { attempts: 0, successes: 0, failures: 0, provenance: "observed", lastAt: "" };
+      o.attempts += 1;
+      if (reading.success) o.successes += 1; else o.failures += 1;
+      if (reading.wallMs !== undefined) o.avgWallMs = o.avgWallMs === undefined ? reading.wallMs : Math.round((o.avgWallMs + reading.wallMs) / 2);
+      if (reading.inputTokens !== undefined) o.inputTokens = (o.inputTokens ?? 0) + reading.inputTokens;
+      if (reading.outputTokens !== undefined) o.outputTokens = (o.outputTokens ?? 0) + reading.outputTokens;
+      o.provenance = reading.provenance ?? "observed";
+      o.lastAt = new Date().toISOString();
+      await this.write({ ...profile, observed: o });
+    } finally { await unlock(); }
   }
 
   private async write(profile: ModelProfile): Promise<void> {

@@ -147,3 +147,25 @@ test("router: invalid mode rejected", () => {
   assert.deepEqual(ROUTE_MODES, ["disabled", "advisory", "adaptive", "quality-first", "economy-first"]);
   void analyzePlan;
 });
+
+test("budget: missing cost data cannot be reported compliant merely because sessions fit", () => {
+  const budgets = { graph: { maxSessions: 2, maxEstimatedCostUsd: 1 } };
+  const observed = { sessions: 1, sourcesCovered: 1, provenance: "observed" as const };
+  assert.equal(reconcile(budgets, estimateGraph(budgets, []), observed).compliant, null);
+  assert.equal(reconcile(budgets, estimateGraph(budgets, []), { ...observed, sessions: 3 }).compliant, false);
+});
+
+test("registry: parallel observations across instances preserve every attempt", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "synapse-registry-race-"));
+  try {
+    const path = join(dir, "registry");
+    const a = new ModelRegistry(path), b = new ModelRegistry(path);
+    await a.upsertDeclared("fast", { agent: "plan", tier: "economy", useFor: {} });
+    await Promise.all(Array.from({ length: 12 }, (_, i) => (i % 2 ? a : b).recordObservation("fast", { success: i % 2 === 0, inputTokens: 10 })));
+    const observed = (await a.get("fast"))?.observed;
+    assert.equal(observed?.attempts, 12);
+    assert.equal(observed?.successes, 6);
+    assert.equal(observed?.failures, 6);
+    assert.equal(observed?.inputTokens, 120);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

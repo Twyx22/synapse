@@ -27,5 +27,6 @@ test('v2 stores await fresh directory creation and recreate removed directories 
   assert.equal((await registry.get(r.id))?.id,r.id);
   assert.equal((await memory.search('Fixture')).hits[0]?.id,m.id);
   assert.equal((await bench.list())[0]?.id,b.id);
-  for(const path of paths) assert.ok((await readdir(path)).every(name=>name.endsWith('.json')));
+  for(const path of paths) assert.ok((await readdir(path)).every(name=>name.endsWith('.json') || (path===paths[1] && name==='.locks')));
+  assert.deepEqual(await readdir(join(paths[1],'.locks')),[]);
 });

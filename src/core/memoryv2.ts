@@ -28,7 +28,10 @@ export class SemanticMemory {
 
   private file(id: string) { return join(this.dir, `semantic_${id.slice("semantic_".length)}.json`); }
 
-  private file2 = (id: string) => join(this.dir, `${id}.json`);
+  private file2 = (id: string) => {
+    if (!/^semantic_[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(id)) throw new Error("Invalid semantic ID");
+    return join(this.dir, `${id}.json`);
+  };
 
   async save(entry: Omit<SemanticEntry, "schema" | "id" | "createdAt" | "updatedAt">): Promise<SemanticEntry> {
     const now = new Date().toISOString();
@@ -56,7 +59,6 @@ export class SemanticMemory {
     try { names = await readdir(this.dir); } catch { return { hits, scanned }; }
     for (const name of names.filter(n => n.startsWith("semantic_") && n.endsWith(".json")).sort()) {
       scanned++;
-      if (hits.length >= limit * 2) break;
       try {
         const e = JSON.parse(await readFile(join(this.dir, name), "utf8")) as SemanticEntry;
         if (e.invalidates?.at) continue; // invalidated knowledge is not returned

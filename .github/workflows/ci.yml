@@ -2,38 +2,102 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
+    name: test (${{ matrix.node }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         node: [22, 24]
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-      - name: Install dependencies
+          cache: npm
+      - name: Install locked dependencies
+        id: install
+        run: npm ci
+      - name: Unit and integration tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm test
+      - name: TypeScript
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run typecheck
+      - name: Demo smoke test
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run demo
+      - name: Shell syntax
+        if: ${{ !cancelled() }}
+        run: bash -n install.sh && bash -n scripts/install-synapse.sh && bash -n scripts/package-release.sh
+      - name: Installer dry run
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
-      - run: npm test
-      - run: npm run typecheck
-      - run: npm run demo
-      - name: Check shell scripts
-        run: bash -n scripts/install-synapse.sh && bash -n scripts/package-release.sh
-      # Non-bloquant : les vulns actuelles sont transitives de @opencode/plugin
-      # (@opencode/util -> cross-spawn critique, glob/minimatch/rimraf modéré),
-      # sans fix disponible. cross-spawn est une injection de batch Windows,
-      # non exploitable par ce runtime Linux. Relancer en bloquant dès qu'un
-      # SDK corrigé existe. Consigne mainteneur : consigner les advisories
-      # dans les notes de release (docs/RELEASING.md).
-      - name: Audit dependencies (advisory)
-        continue-on-error: true
-        run: npm audit --audit-level=high || true
+          project="$(mktemp -d)"
+          trap 'rm -rf -- "$project"' EXIT
+          npm run setup -- --project "$project" --dry-run
+
+  audit:
+    name: dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=high
+
+  package:
+    name: package smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run release:package
+      - name: Verify release assets
+        run: |
+          cd release-assets
+          sha256sum -c SHA256SUMS.txt
+
+  gate:
+    name: CI gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [test, audit, package]
+    if: ${{ always() }}
+    steps:
+      - name: Require all checks to succeed
+        env:
+          TEST_RESULT: ${{ needs.test.result }}
+          AUDIT_RESULT: ${{ needs.audit.result }}
+          PACKAGE_RESULT: ${{ needs.package.result }}
+        run: |
+          printf 'Tests: %s\nAudit: %s\nPackage: %s\n' "$TEST_RESULT" "$AUDIT_RESULT" "$PACKAGE_RESULT"
+          test "$TEST_RESULT" = success
+          test "$AUDIT_RESULT" = success
+          test "$PACKAGE_RESULT" = success
