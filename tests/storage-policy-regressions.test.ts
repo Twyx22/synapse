@@ -34,8 +34,8 @@ test('migration accepts real hashed model registry records and preserves their I
 test('migration accepts real benchmark fixtures and protocols',async t=>{
   const {loc}=await fixture(t);
   const source=new BenchStore(join(loc.legacy,'benchmarks'));
-  const fixture=await source.saveFixture({category:'simple_bug',instruction:'Return a number',expected:'42'});
-  await source.buildProtocol(fixture);
+  const benchmarkFixture=await source.saveFixture({category:'simple_bug',instruction:'Return a number',expected:'42'});
+  await source.buildProtocol(benchmarkFixture);
   assert.equal((await storageDoctor(loc)).legacy.invalid,0);
   const result=await migrateStorage(loc);
   assert.equal(result.imported,2);
