@@ -103,7 +103,7 @@ test("coordinator can export a report via OpenCode tool, workers cannot", async 
       fn({ namespace: () => undefined, add: entry => defs.set(entry.name, entry) });
       return undefined;
     } }, engine, undefined, new DiagnosticReports(dir, logger));
-    assert.equal(defs.size, 29); // v1 set (with diagnostics) + analyze + metrics
+    assert.equal(defs.size, 34); // existing tools (with diagnostics) + five debate tools
     const context = { sessionID: "coordinator", signal: new AbortController().signal };
     const answer = JSON.parse((await defs.get("diagnostics_export")!.execute({}, context)).content);
     assert.ok(answer.filePath.endsWith(".zip"));

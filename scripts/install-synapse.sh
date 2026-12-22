@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 umask 077
 
-usage() { printf '%s\n' 'Usage: bash install-synapse.sh [archive.zip] [installation-directory]' 'Default directory: ~/.local/share/synapse-opencode (XDG_DATA_HOME when set)' 'Without an archive argument: Synapse-OpenCode-v2.0.0.zip next to this script.'; }
+usage() { printf '%s\n' 'Usage: bash install-synapse.sh [archive.zip] [installation-directory]' 'Default directory: ~/.local/share/synapse-opencode (XDG_DATA_HOME when set)' 'Without an archive argument: Synapse-OpenCode-v2.1.0-rc.1.zip next to this script.'; }
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 [[ ${1:-} != --help && ${1:-} != -h ]] || { usage; exit 0; }
 (( $# <= 2 )) || { usage; exit 2; }
@@ -18,7 +18,7 @@ zip_test()    { if [[ $ZIPTOOL == python3 ]]; then python3 -m zipfile -t "$1"; e
 zip_extract() { if [[ $ZIPTOOL == python3 ]]; then python3 -m zipfile -e "$1" "$2"; else "$ZIPTOOL" -q "$1" -d "$2"; fi; }
 node -e 'if (+process.versions.node.split(".")[0] < 22) process.exit(1)' || fail 'Node.js 22+ required.'
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
-ARCHIVE=$(realpath -e -- "${1:-$HERE/Synapse-OpenCode-v2.0.0.zip}") || fail 'Archive not found.'
+ARCHIVE=$(realpath -e -- "${1:-$HERE/Synapse-OpenCode-v2.1.0-rc.1.zip}") || fail 'Archive not found.'
 [[ -f "$ARCHIVE" ]] || fail 'Invalid archive.'
 DEST=${2:-${XDG_DATA_HOME:-$HOME/.local/share}/synapse-opencode}
 [[ "$DEST" = /* && "$DEST" != / && "$DEST" != "$HOME" && ! -L "$DEST" ]] || fail 'Invalid destination or symlink.'

@@ -99,6 +99,10 @@ Data lives under `${XDG_DATA_HOME:-$HOME/.local/share}/synapse/projects/`, keyed
 | Diagnostics & troubleshooting | [docs/DIAGNOSTICS.md](docs/DIAGNOSTICS.md) |
 | Priorities & releasing | [docs/ROADMAP.md](docs/ROADMAP.md), [docs/RELEASING.md](docs/RELEASING.md) |
 
+## Release candidate: 2.1.0-rc.1
+
+Opt-in [bounded agent disagreement](docs/DEBATE.md): explicit peer-challenge discovery without extra model calls, three sequential read-only sessions, explicit coordinator arbitration and durable evidence. The 2.0.0 stable qualification does not cover this feature.
+
 ## v2.0.0 engines
 
 Opt-in engines maximize intelligence per token: plan analysis with "too small to

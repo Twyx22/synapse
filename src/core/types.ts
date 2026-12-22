@@ -94,6 +94,8 @@ export interface RunRecord {
   tasks: TaskRecord[];
   messages: TeamMessage[];
   events: RunEvent[];
+  /** Optional, private advisory debates; never modify task verdicts. */
+  debates?: import("./debate.ts").DebateRecord[];
   options: {
     concurrency: number;
     maxMessages: number;
@@ -115,7 +117,7 @@ export type AgentContext = {
   messages: TeamMessage[];
   signal: AbortSignal;
   onSession?: (sessionID: string) => void;
-  purpose?: "council";
+  purpose?: "council" | "debate";
   verificationKind?: "exact"; // no expected answer in agent context
 };
 

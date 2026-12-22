@@ -86,7 +86,7 @@ export function exportLogMetadata(raw: string, runId?: string): string {
   const flags = new Set(["approved", "experimental", "settled", "retryHook", "terminalEvents"]);
   const ids = new Set(["runId","taskId","sessionId","messageId","proposalId","from","to"]);
   const enums: Record<string, string[]> = {
-    failureSource:["retry_hook","terminal_event","terminal_context","host_error","circuit"], toolProfile:["lean"], filterStatus:["applied","required_missing","unsupported","invalid_shape","not_observed","immutable"], role:["worker","review","council"], usageSource:["session_get","context_partial","unavailable"], phase:["prompt","wait","context","created","finished","timeout","result"],
+    failureSource:["retry_hook","terminal_event","terminal_context","host_error","circuit"], toolProfile:["lean"], filterStatus:["applied","required_missing","unsupported","invalid_shape","not_observed","immutable"], role:["worker","review","council","debate"], usageSource:["session_get","context_partial","unavailable"], phase:["prompt","wait","context","created","finished","timeout","result"],
     channel:["submit","submit_review","context"], messageType:["proposal","evidence","question","challenge","handoff","blocker","result","note","improvement"],
     recipientStatusAtSend:["pending","running","review","completed","failed","blocked","cancelled"],
     kind:["recovery","review_quality","team_feedback","verification","measurement","contract_compliance","review_latency","communication"]

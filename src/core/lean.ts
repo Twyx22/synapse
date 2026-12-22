@@ -16,6 +16,6 @@ export function leanAdvice(run:RunRecord) {
     maxGraphSessions:t.maxAttempts*(t.review?3:1), exactOutcome:t.verificationEvidence?.attempt===t.attempts ? t.verificationEvidence.passed?'passed':'failed':'not_observed',
     exactOnly:t.verification?.kind==='exact'&&!t.review}));
   return {schema:1,runId:run.id,sessionBudget:run.options.sessionBudget??null,maxGraphSessions:sessionEnvelope(run.tasks),
-    scope:'Planned graph sessions with shipped adapter only; excludes coordinator, council, other instances and provider calls.',
+    scope:'Planned graph sessions with shipped adapter only; excludes coordinator, council, separately authorized post-run debates, other instances and provider calls.',
     advisoryOnly:true,tasks, guidance:'Keep required reviews and contracts. Use exact fixtures only when explicitly authorized and objectively sufficient; no automatic change to plan or permissions.'};
 }

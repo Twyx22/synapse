@@ -1,3 +1,4 @@
+import { conductDebate, decideDebate, debateCandidates, closeInterruptedDebate } from "./debate.ts";
 import { ProviderSessionError } from "./provider.ts";
 import { assertSessionBudget, sessionEnvelope, exactCheck } from "./lean.ts";
 import { estimateGraph, assertGraphBudget, type HierarchicalBudgets } from "./budget.ts";
@@ -34,7 +35,7 @@ export class Synapse {
   resourceStatus() {
     const reservations = [...this.reservations].map(([runId, slots]) => ({runId, slots}));
     const reserved = reservations.reduce((n, r) => n + r.slots, 0);
-    return {scope: "single Synapse engine instance", limit: this.slotLimit, reserved, available: this.slotLimit - reserved, reservations, exclusiveRunId: this.exclusiveRunId ?? null, caveat: "Reservations cover graph workers and their sequential reviews, not council debates, other plugin instances or remote sessions whose interruption is unconfirmed."};
+    return {scope: "single Synapse engine instance", limit: this.slotLimit, reserved, available: this.slotLimit - reserved, reservations, exclusiveRunId: this.exclusiveRunId ?? null, caveat: "Reservations cover graph workers, their sequential reviews and task disagreement debates, not Evolution Council debates, other plugin instances or remote sessions whose interruption is unconfirmed."};
   }
   private sessions = new Map<string, { runId: string; taskId: string; reviewer: boolean; attempt: number }>();
   readonly store: FileStore;
@@ -212,6 +213,28 @@ export class Synapse {
     } finally {
       // Session identities are retained until plugin shutdown to permit reading final communication.
     }
+  }
+
+  /** Explicit, separately authorized post-run debate. A single slot covers three sequential sessions. */
+  async debate(id: string, taskA: string, taskB: string, issue: string, authorized: boolean, signal = new AbortController().signal) {
+    if (authorized !== true) throw new SynapseError("Explicit user authorization for up to three additional sessions required");
+    const unlock = await this.store.lockExecution(id);
+    try {
+      if (await new ExperimentStore(this.store).isRegistered(id)) throw new SynapseError("Debates cannot alter registered experiment cost evidence");
+      if (this.exclusiveRunId || this.resourceStatus().available < 1 || this.reservations.has(id)) throw new SynapseError("Debate capacity unavailable");
+      this.reservations.set(id, 1);
+      try { return await conductDebate(this.store,this.adapter,id,taskA,taskB,issue,signal); }
+      finally { this.reservations.delete(id); }
+    } finally { await unlock(); }
+  }
+  async debateCandidates(id: string) { return debateCandidates(await this.get(id)); }
+  async closeInterruptedDebate(id: string, debateId: string) {
+    const unlock=await this.store.lockExecution(id);
+    try { return await closeInterruptedDebate(this.store,id,debateId); }
+    finally { await unlock(); }
+  }
+  async debateDecision(id: string, debateId: string, outcome: unknown, retainedArguments: unknown, rationale: unknown, coordinatorSession: string) {
+    return decideDebate(this.store,id,debateId,outcome,retainedArguments,rationale,coordinatorSession);
   }
 
   /**
