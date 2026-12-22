@@ -57,8 +57,12 @@ export function validatePlan(objective: string, specs: TaskSpec[], concurrency =
   };
   for (const task of specs) {
     for (const peer of [...(task.contract?.sendTo ?? []), ...(task.contract?.receiveFrom ?? [])]) if (!ids.has(peer)) throw new SynapseError(`Unknown contract peer ${peer}`);
+    const predecessors = ancestors(task.id);
+    for (const peer of task.contract?.sendTo ?? []) {
+      if (predecessors.has(peer)) throw new SynapseError(`Required sendTo ${peer} for ${task.id} targets an ancestor that will already be completed; use an advisory challenge without sendTo for disagreements`);
+    }
     for (const sender of task.contract?.receiveFrom ?? []) {
-      if (!ancestors(task.id).has(sender)) throw new SynapseError(`Required sender ${sender} must be a dependency of ${task.id}`);
+      if (!predecessors.has(sender)) throw new SynapseError(`Required sender ${sender} must be a dependency of ${task.id}`);
       if (!specs.find(t => t.id === sender)?.contract?.sendTo?.includes(task.id)) throw new SynapseError(`Required sender ${sender} must declare sendTo ${task.id}`);
     }
   }

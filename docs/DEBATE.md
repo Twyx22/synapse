@@ -13,7 +13,7 @@ The engine enforces the structured JSON shape, number of arguments and rebuttals
 
 ## Usage
 
-`debateCandidates` in `synapse_execute` (when nonempty) and `synapse_debate_candidates` expose candidate pairs from retained `challenge` messages between completed tasks. Only current sender attempts and non-expired messages qualify; at most 16 pairs and three messages per pair are shown. Pairs already debated are omitted from this advisory list, but a genuinely different issue may still be explicitly debated. The coordinator checks whether the challenge remains material and obtains authorization before starting a debate. No extra model call is made to discover candidates.
+`debateCandidates` in `synapse_execute` (when nonempty) and `synapse_debate_candidates` expose candidate pairs from retained `challenge` messages between completed tasks. Only current sender attempts and non-expired messages qualify; at most 16 pairs and three messages per pair are shown. Pairs already debated are omitted from this advisory list, but a genuinely different issue may still be explicitly debated. A late challenge to a completed dependency is valid advisory evidence, not a required handoff. Do not declare contract.sendTo toward a direct or transitive ancestor: it is necessarily finished before the sender runs, and planning rejects that impossible delivery contract. The coordinator checks whether the challenge remains material and obtains authorization before starting a debate. No extra model call is made to discover candidates.
 
 After explaining the conflict and getting explicit authorization for **up to three additional sessions**, call:
 

@@ -75,3 +75,12 @@ test("external cancellation releases unresponsive wait and invalidates deliverab
  const adapter=new OpenCodeAdapter(api);const f=await fixture(adapter);const controller=new AbortController();
  try{const p=await f.engine.plan("cancel",[{id:"a",title:"A",instruction:"wait",review:false,maxAttempts:2}]);const promise=f.engine.run(p.id,controller.signal);await ready;controller.abort();const r=await promise;assert.equal(r.status,"planned");assert.equal(interrupts,1);assert.throws(()=>adapter.submit("a","late"));}finally{await f.cleanup();}
 });
+
+test("required sendTo cannot target a direct or transitive ancestor",()=>{
+ const a:TaskSpec={id:"a",title:"A",instruction:"first"};
+ const b:TaskSpec={id:"b",title:"B",instruction:"second",dependsOn:["a"]};
+ const c:TaskSpec={id:"c",title:"C",instruction:"third",dependsOn:["b"]};
+ assert.throws(()=>validatePlan("direct",[a,{...b,contract:{sendTo:["a"]}}]),/sendTo a for b targets an ancestor/);
+ assert.throws(()=>validatePlan("transitive",[a,b,{...c,contract:{sendTo:["a"]}}]),/sendTo a for c targets an ancestor/);
+ assert.doesNotThrow(()=>validatePlan("forward",[{...a,contract:{sendTo:["c"]}},b,c]));
+});

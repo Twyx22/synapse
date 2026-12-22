@@ -152,3 +152,38 @@ test('execute exposes explicit challenges to the coordinator without automatic s
   const detail=JSON.parse((await defs.get('debate_candidates')!.execute({runId:plan.id},ctx)).content);
   assert.deepEqual(detail,answer.debateCandidates);
 });
+
+test('late challenge to completed dependency remains a candidate without a delivery contract',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'synapse-late-challenge-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const store=new FileStore(dir);let extra=0;
+  const engine=new Synapse(store,{execute:async ctx=>{
+    if(ctx.purpose==='debate')extra++;
+    if(ctx.task.id==='b')await engine.send(ctx.runId,'b','a','challenge','Different durability guarantee',ctx.task.attempts);
+    return {text:'result '+ctx.task.id,channel:'submit'};
+  },review:async()=>({approved:true,reason:'checked'})});
+  const run=await engine.plan('Compare approaches',[
+    {id:'a',title:'A',instruction:'first',contract:{requireSubmit:true}},
+    {id:'b',title:'B',instruction:'challenge A',dependsOn:['a'],contract:{requireSubmit:true}},
+  ],1);
+  const completed=await engine.run(run.id);
+  assert.equal(completed.status,'completed');
+  assert.equal(completed.messages[0].recipientStatusAtSend,'completed');
+  assert.ok(completed.events.some(e=>e.type==='team.message_late'));
+  assert.equal((await engine.debateCandidates(run.id)).length,1);
+  assert.deepEqual(completed.tasks[1].contractEvidence?.sentTo,[]);
+  assert.equal(extra,0);
+});
+
+test('debate prompts provide valid phase-specific JSON examples, especially empty final arguments',async t=>{
+  const {engine,run,contexts}=await fixture(t);
+  await engine.debate(run.id,'a','b','Prompt shape',true);
+  const expected=[[],['A1','A2','A3'],['B1']];
+  for(const [i,phase] of (['opening','counter','reply'] as const).entries()){
+    const instruction=contexts[i].task.instruction;
+    const example=instruction.split('through synapse_submit): ')[1].split('. Both keys required.')[0];
+    const parsed=parseTurn(example,phase,expected[i]);
+    assert.deepEqual(parsed.rebuttals.map(r=>r.target),expected[i]);
+    assert.equal(parsed.arguments.length,phase==='reply'?0:1);
+  }
+  assert.match(contexts[2].task.instruction,/arguments array MUST be empty/);
+});
