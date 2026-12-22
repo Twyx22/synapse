@@ -3,7 +3,7 @@ import { mkdir, rmdir, readdir, lstat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { SynapseError } from './types.ts';
-const valid=/^(run_[a-f0-9-]{36}\.(update|execute)|idea_[a-f0-9-]{36}\.(update|deliberate)|evolution-config\.update)$/;
+const valid=/^(run_[a-f0-9-]{36}\.(update|execute)|idea_[a-f0-9-]{36}\.(update|deliberate)|evolution-config\.update|model_[a-f0-9]{32}\.update)$/;
 export async function acquireLock(directory:string,key:string,waitMs=0):Promise<()=>Promise<void>> {
   if(!valid.test(key))throw new SynapseError('Invalid lock key');
   const root=join(directory,'.locks'); await mkdir(root,{recursive:true,mode:0o700});
@@ -20,6 +20,6 @@ export async function acquireLock(directory:string,key:string,waitMs=0):Promise<
 }
 export async function inspectLocks(directory:string){
   const read=async(dir:string)=>{try{return (await readdir(join(dir,'.locks'),{withFileTypes:true})).map(e=>({key:e.name,recognized:valid.test(e.name)&&e.isDirectory()})).sort((a,b)=>a.key.localeCompare(b.key));}catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT')return [];throw e;}};
-  const [runs,evolution]=await Promise.all([read(directory),read(join(directory,'evolution'))]);
-  return {runs,evolution,policy:'cooperative local filesystem; active or abandoned, not automatically distinguished; never steal'};
+  const [runs,evolution,registry]=await Promise.all([read(directory),read(join(directory,'evolution')),read(join(directory,'registry'))]);
+  return {runs,evolution,registry,policy:'cooperative local filesystem; active or abandoned, not automatically distinguished; never steal'};
 }

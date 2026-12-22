@@ -161,6 +161,6 @@ export async function discoverProjects(dataHome=defaultDataHome()) {
 export async function storageReport(loc:Location, selectedDirectory:string) {
   const d=await storageDoctor(loc);
   const source=selectedDirectory===loc.directory?'persistent':selectedDirectory===loc.legacy?'legacy':'unknown';
-  return {projectId:d.projectId,source,persistent:d.persistent,legacy:d.legacy,initialized:d.initialized,migrationRecorded:d.migrationRecorded,migrationLockPresent:d.migrationLockPresent,lockCounts:{runs:d.locks.runs.length,evolution:d.locks.evolution.length},
+  return {projectId:d.projectId,source,persistent:d.persistent,legacy:d.legacy,initialized:d.initialized,migrationRecorded:d.migrationRecorded,migrationLockPresent:d.migrationLockPresent,lockCounts:{runs:d.locks.runs.length,evolution:d.locks.evolution.length,registry:d.locks.registry.length},
     warning: source==='unknown'?'directory_mismatch':d[source].runs===0?'empty_project_history':undefined};
 }

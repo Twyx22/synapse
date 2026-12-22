@@ -96,8 +96,7 @@ export function reconcile(budgets: HierarchicalBudgets, estimate: BudgetReservat
     }
     if (limits.maxEstimatedCostUsd !== undefined)
       checks.push(observed.costUsd === undefined ? null : observed.costUsd <= limits.maxEstimatedCostUsd);
-    const decided = checks.filter(c => c !== null) as boolean[];
-    compliant = decided.length === 0 ? null : decided.every(Boolean);
+    compliant = checks.includes(false) ? false : checks.length > 0 && checks.every(c => c === true) ? true : null;
     if (limits.maxEstimatedTokens !== undefined && estimate.tokensEstimate !== undefined && estimate.tokensEstimate !== limits.maxEstimatedTokens)
       warnings.push("token estimate is a coarse reservation, not a measurement");
   }
