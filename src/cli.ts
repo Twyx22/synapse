@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { brandHeading } from "./brand.ts";
 import { doctor } from "./core/doctor.ts";
 import { leanAdvice } from "./core/lean.ts";
 import { economicAdvice } from "./core/economics.ts";
@@ -20,7 +21,7 @@ import { DiagnosticLogger, DiagnosticReports } from "./core/diagnostics.ts";
 
 export async function runCLI(argv: string[], cwd = process.cwd()): Promise<number> {
   if (argv.includes("--help") || argv.includes("-h") || argv.length === 0) {
-    console.log(`Synapse diagnostics v${VERSION}
+    console.log(`${brandHeading(`Synapse diagnostics v${VERSION}`)}
 Usage:
   npm run doctor -- [--project PATH | --data-dir PATH]
   npm run lean -- --run RUN_ID [--project PATH | --data-dir PATH]
@@ -126,7 +127,8 @@ Inspect it before sharing; secret redaction is best-effort.`);
           const view = await inspectRun(directory, selected);
           if (command === "profile") { console.log(JSON.stringify(view,null,2)); return 0; }
           if (process.stdout.isTTY && !once) process.stdout.write("\x1b[2J\x1b[H");
-          console.log(renderMonitor(view));
+          const monitor = renderMonitor(view);
+          console.log(once ? monitor : brandHeading(monitor));
         } catch (err) { console.error(String(err)); if (once || command === "profile") return 1; }
       }
       if (once) break;

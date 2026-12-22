@@ -16,5 +16,6 @@ Start with the [README](../README.md) and [installation and rollback](INSTALLATI
 | Exact fixtures and the lean tool profile | [Toolset](TOOLSET.md) |
 | Development priorities | [Roadmap](ROADMAP.md) |
 | Maintainers: packaging a release | [Releasing](RELEASING.md) |
+| Visual identity and language | [Brand](BRAND.md), [Communication](COMMUNICATION.md) |
 
 Historical version notes from the 0.x series were removed in 2026-12; their essence lives in the [changelog](../CHANGELOG.md), the tool descriptions and these guides.
