@@ -3,6 +3,17 @@
 Notable changes by version.
 
 
+## 2.1.0-rc.1 — Bounded agent disagreement (release candidate)
+
+- Zero-extra-session candidate discovery from explicit current-attempt peer challenges, surfaced after execution; no semantic conflict or automatic launch claim.
+- Interrupted debate closure under the execution lock without replay; exact duplicate arguments rejected.
+- Retains the alpha protocol and compatibility guarantees below.
+
+- Explicit coordinator-authorized A/B/A debate between two completed task results; at most three extra read-only sessions and three arguments per side, with complete target-ID rebuttals checked by the engine.
+- Durable transcript, source-result SHA-256 provenance, reasoned arbitration with retained argument IDs, and an unresolved outcome. No task/review mutation or automatic launch.
+- Coordinator-only `synapse_debate`, `synapse_debate_decide`, `synapse_debate_history`; separate debate cost role, graph capacity reservation and experiment exclusion.
+- Development preview; real-host qualification and semantic quality/cost comparisons remain pending. See [debate guide](docs/DEBATE.md).
+
 ## 2.0.0 — Qualified stable release
 
 Graduates `2.0.0-rc.1` to stable after real-host qualification. No engine behavior changes from rc.1: the golden regression (plans without `options.v2` produce zero v2 traces) is unchanged.

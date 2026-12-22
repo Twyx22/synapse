@@ -5,7 +5,7 @@ import { mkdir, lstat, open, link, unlink, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { summarizeCosts, usageKeys, type UsageSnapshot, visibleStepProfile } from './cost.ts';
 
-type Identity={runId:string;sessionId:string;role:'worker'|'review'|'council'};
+type Identity={runId:string;sessionId:string;role:'worker'|'review'|'council'|'debate'};
 type Profile=ReturnType<typeof visibleStepProfile>;
 type RecordEntry=Identity & {schema:1;phase:'start'|'finish';settled?:boolean;usage?:UsageSnapshot;profile?:Profile;promptChars?:number};
 const key=(r:Identity)=>createHash('sha256').update(JSON.stringify([r.runId,r.sessionId])).digest('hex');
@@ -13,7 +13,7 @@ const validId=(v:unknown):v is string=>typeof v==='string'&&/^[\w.-]{1,150}$/.te
 const number=(v:unknown,cost=false):v is number=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&(cost?v<=Number.MAX_SAFE_INTEGER:Number.isSafeInteger(v));
 function clean(raw:unknown):RecordEntry {
   const r=raw as RecordEntry;
-  if(!r||r.schema!==1||!validId(r.runId)||!validId(r.sessionId)||!['worker','review','council'].includes(r.role)||!['start','finish'].includes(r.phase))throw new Error('Invalid ledger record');
+  if(!r||r.schema!==1||!validId(r.runId)||!validId(r.sessionId)||!['worker','review','council','debate'].includes(r.role)||!['start','finish'].includes(r.phase))throw new Error('Invalid ledger record');
   const out:RecordEntry={schema:1,runId:r.runId,sessionId:r.sessionId,role:r.role,phase:r.phase};
   if(r.phase==='finish'){
     out.settled=r.settled===true;

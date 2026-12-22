@@ -7,6 +7,7 @@ Start with the [README](../README.md) and [installation and rollback](INSTALLATI
 | Install, verify, rollback | [Installation](INSTALLATION.md) |
 | Runtime: capacity, locks, recovery | [Operating notes](OPERATING.md) |
 | v2 engines: routing, budgets, policies, benchmarks | [V2](V2.md) |
+| Bounded agent disagreement | [Debate](DEBATE.md) |
 | Task contracts, timeouts and reviews | [Contracts](CONTRACTS.md) |
 | Reviewed patch proposals and project memory | [Contributions](CONTRIBUTIONS.md) |
 | Storage layout, migration, backups | [Storage](STORAGE.md) |

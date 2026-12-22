@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
+import { mkdir, readFile, writeFile, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import type { RunRecord } from "./types.ts";
 import { efficiencyMetrics } from "./metrics.ts";
@@ -58,7 +58,7 @@ function protocolSteps(verification: boolean): BenchProtocolStep[] {
 
 export class BenchStore {
   private dir: string;
-  constructor(dir: string) { this.dir = dir; void mkdir(dir, { recursive: true, mode: 0o700 }).catch(() => {}); }
+  constructor(dir: string) { this.dir = dir; }
 
   async saveFixture(fixture: Omit<BenchFixture, "schema" | "id" | "createdAt">): Promise<BenchFixture> {
     const record: BenchFixture = { schema: 1, id: `fixture_${randomUUID()}`, createdAt: new Date().toISOString(), ...fixture };
@@ -110,10 +110,12 @@ export class BenchStore {
 
   private async write(id: string, data: unknown): Promise<void> {
     const file = join(this.dir, `${id}.json`);
-    const tmp = `${file}.${Date.now()}.tmp`;
+    const tmp = `${file}.${randomUUID()}.tmp`;
     await mkdir(this.dir, { recursive: true, mode: 0o700 });
-    await writeFile(tmp, JSON.stringify(data, null, 2), { flag: "wx", mode: 0o600 });
-    await rename(tmp, file);
+    try {
+      await writeFile(tmp, JSON.stringify(data, null, 2), { flag: "wx", mode: 0o600 });
+      await rename(tmp, file);
+    } finally { await unlink(tmp).catch(() => undefined); }
   }
 
   async list(): Promise<(BenchProtocol | BenchFixture)[]> {

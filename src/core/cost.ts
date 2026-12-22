@@ -35,7 +35,7 @@ export function contextUsage(messages:readonly unknown[]):UsageSnapshot {
   for(const k of usageKeys)if(coverage[k]!==steps||!metric(totals[k],k))delete totals[k];
   return {...totals,observedSteps:steps,usageSource:Object.keys(totals).length?'context_partial':'unavailable'};
 }
-type Role='worker'|'review'|'council'|'unknown';
+type Role='worker'|'review'|'council'|'debate'|'unknown';
 type Sample={role:Role; usage:UsageSnapshot; settled:boolean};
 function group(samples:Sample[]){
   const metrics=Object.fromEntries(usageKeys.map(k=>{
@@ -56,7 +56,7 @@ export function summarizeCosts(raw:string,runId?:string,budgetUsd?:number){
     if(!['agent.session.created','agent.prompt.started','agent.usage.snapshot'].includes(entry.event))continue;
     const key=JSON.stringify([f.runId,f.sessionId]);
     const previous=sessions.get(key)??{role:'unknown',usage:{usageSource:'unavailable'},settled:false} as Sample;
-    if(f.role==='worker'||f.role==='review'||f.role==='council')previous.role=f.role;
+    if(f.role==='worker'||f.role==='review'||f.role==='council'||f.role==='debate')previous.role=f.role;
     if(entry.event==='agent.usage.snapshot'){
       const source=f.usageSource;
       const usage:UsageSnapshot={usageSource:source==='session_get'||source==='context_partial'?source:'unavailable'};
@@ -66,7 +66,7 @@ export function summarizeCosts(raw:string,runId?:string,budgetUsd?:number){
     sessions.set(key,previous);
   }catch{/* malformed retained log record */}
   const samples=[...sessions.values()];const total=group(samples);
-  const byRole={worker:group(samples.filter(s=>s.role==='worker')),review:group(samples.filter(s=>s.role==='review')),council:group(samples.filter(s=>s.role==='council')),unknown:group(samples.filter(s=>s.role==='unknown'))};
+  const byRole={worker:group(samples.filter(s=>s.role==='worker')),review:group(samples.filter(s=>s.role==='review')),council:group(samples.filter(s=>s.role==='council')),debate:group(samples.filter(s=>s.role==='debate')),unknown:group(samples.filter(s=>s.role==='unknown'))};
   const cost=total.metrics.reportedCostUsd,review=byRole.review.metrics.reportedCostUsd;
   const reviewShare=cost.completeForRetainedSessions&&byRole.unknown.sessions===0&&cost.observed!==null&&cost.observed>0? (review.observed??0)/cost.observed:null;
   return {schema:1,scope:'retained_synapse_session_logs_only',runId:runId??null,currency:'USD',billingVerified:false,coverageNote:'Not a full project/provider bill. Rotated logs, coordinator calls and unobserved usage are excluded. Zero is a reported value, not proof of free use. Token buckets are separate; do not sum overlapping categories.',total,byRole,reviewShareOfReportedCost:reviewShare,

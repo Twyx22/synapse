@@ -153,7 +153,36 @@ export async function registerTools(api: ToolAPI, engine: Synapse, evolution?: E
       requiredObject({ runId: string("Run identifier from synapse_plan") }, ["runId"]), async (args, context) => {
         if (restricted(context.sessionID)) throw new SynapseError("Recursive orchestration is disabled");
         const run = await engine.run(args.runId as string, context.signal);
-        return reply({ id: run.id, status: run.status, tasks: run.tasks.map(t => ({ id: t.id, status: t.status, attempts: t.attempts, contractEvidence: t.contractEvidence, verificationEvidence: t.verificationEvidence, result: t.result?.slice(0, 1800), review: t.reviewResult, error: t.error })) });
+        const candidates=await engine.debateCandidates(run.id);
+        return reply({ id: run.id, status: run.status, ...(candidates.length ? { debateCandidates: candidates } : {}), tasks: run.tasks.map(t => ({ id: t.id, status: t.status, attempts: t.attempts, contractEvidence: t.contractEvidence, verificationEvidence: t.verificationEvidence, result: t.result?.slice(0, 1800), review: t.reviewResult, error: t.error })) });
+      }));
+    editor.add(tool("debate_candidates", "Coordinator-only: list explicit peer challenges from current completed attempts in a finished graph. Candidates are not proven contradictions; assess evidence before requesting debate authorization. No model calls.",
+      requiredObject({runId:string("Finished run ID")},["runId"]),async(args,context)=>{
+        if(restricted(context.sessionID))throw new SynapseError("Debate candidates are coordinator-only");
+        return reply(await engine.debateCandidates(args.runId));
+      }));
+    editor.add(tool("debate_close_interrupted", "Coordinator-only: close an interrupted running debate without retrying any session. Requires explicit user confirmation after offline inspection; never removes execution locks.",
+      requiredObject({runId:string("Run ID"),debateId:string("Debate ID"),authorized:{type:"boolean"}},["runId","debateId","authorized"]),async(args,context)=>{
+        if(restricted(context.sessionID))throw new SynapseError("Debate recovery is coordinator-only");
+        if(args.authorized!==true)throw new SynapseError("Explicit user authorization required");
+        return reply(await engine.closeInterruptedDebate(args.runId,args.debateId));
+      }));
+    editor.add(tool("debate", "Coordinator-only: after a finished graph, explicitly authorize up to three extra sequential read-only sessions to resolve a concrete disagreement between two completed task results. Advisory only; no automatic retries or task changes.",
+      requiredObject({runId:string("Finished run ID"),taskA:string("First task ID"),taskB:string("Second task ID"),issue:{type:"string",minLength:1,maxLength:2000},authorized:{type:"boolean",description:"True only after explicit user authorization of the extra sessions"}},["runId","taskA","taskB","issue","authorized"]),async(args,context)=>{
+        if(restricted(context.sessionID))throw new SynapseError("Debate is coordinator-only");
+        return reply(await engine.debate(args.runId,args.taskA,args.taskB,args.issue,args.authorized,context.signal));
+      }));
+    editor.add(tool("debate_decide", "Record the existing coordinator's reasoned arbitration with actual retained argument IDs. Advisory only; never overrides reviews, results or permissions.",
+      requiredObject({runId:string("Run ID"),debateId:string("Debate ID"),outcome:{type:"string",enum:["a","b","synthesis","unresolved"]},retainedArguments:{type:"array",maxItems:6,uniqueItems:true,items:string("Argument ID")},rationale:{type:"string",minLength:1,maxLength:4000}},["runId","debateId","outcome","retainedArguments","rationale"]),async(args,context)=>{
+        if(restricted(context.sessionID))throw new SynapseError("Debate decision is coordinator-only");
+        return reply(await engine.debateDecision(args.runId,args.debateId,args.outcome,args.retainedArguments,args.rationale,context.sessionID));
+      }));
+    editor.add(tool("debate_history", "Read private debate transcripts and coordinator decisions for one run. Coordinator-only; no model calls.",
+      requiredObject({runId:string("Run ID"),debateId:string("Optional debate ID")},["runId"]),async(args,context)=>{
+        if(restricted(context.sessionID))throw new SynapseError("Debate history is coordinator-only");
+        const debates=(await engine.get(args.runId)).debates??[];
+        if(args.debateId!==undefined){const found=debates.find(d=>d.id===args.debateId);if(!found)throw new SynapseError("Unknown debate");return reply(found);}
+        return reply(debates.map(({turns,...d})=>({...d,turnCount:turns.length})));
       }));
     editor.add(tool("status", "Get the state of one Synapse run and its tasks.",
       requiredObject({ runId: string("Run identifier") }, ["runId"]), async (args, context) => {

@@ -162,7 +162,7 @@ export class OpenCodeAdapter implements AgentAdapter {
   private async collect(sessionID: string, input: AgentContext, prompt: string, kind: "worker" | "review" = "worker"): Promise<{ text: string; channel: string }> {
     const slot: { kind: "worker" | "review"; text?: string; channel?: string } = { kind };
     this.submissions.set(sessionID, slot);
-    const fields = { runId: input.runId, taskId: input.task.id, sessionId: sessionID, role: input.purpose === "council" ? "council" as const : kind };
+    const fields = { runId: input.runId, taskId: input.task.id, sessionId: sessionID, role: input.purpose ?? kind };
     this.provider.open(sessionID,input.signal);
     this.providerFields.set(sessionID,{runId:input.runId,taskId:input.task.id});
     const checkFailure = () => { const failure=this.provider.failure(sessionID); if(failure)throw new ProviderSessionError(failure,this.provider.source(sessionID)); };
@@ -319,7 +319,7 @@ export class OpenCodeAdapter implements AgentAdapter {
       throw error;
     }
     this.restrictedSessions.add(session.id);
-    if(this.ledger)try {await this.ledger.start({runId:input.runId,sessionId:session.id,role:input.purpose==="council"?"council":kind});}
+    if(this.ledger)try {await this.ledger.start({runId:input.runId,sessionId:session.id,role:input.purpose??kind});}
     catch {void this.logger?.log("warn","agent.ledger.write_error",{runId:input.runId,sessionId:session.id});}
     input.onSession?.(session.id);
     void this.logger?.log("info", "agent.session.created", { runId: input.runId, taskId: input.task.id, sessionId: session.id });
@@ -343,7 +343,7 @@ export class OpenCodeAdapter implements AgentAdapter {
     if(input.signal.aborted)throw new Error("Cancelled");
     return session.id;
     } catch(error) {
-      const fields={runId:input.runId,taskId:input.task.id,sessionId:session.id,role:input.purpose === "council" ? "council" as const : kind};
+      const fields={runId:input.runId,taskId:input.task.id,sessionId:session.id,role:input.purpose ?? kind};
       // No prompt was issued. Close the known ledger entry, but do not assert remote usage is zero.
       if(this.ledger)try{await this.ledger.finish(fields,false,{usageSource:"unavailable"},0);}catch{void this.logger?.log("warn","agent.ledger.write_error",fields);}
       void this.cancel(session.id).catch(()=>undefined);
@@ -368,11 +368,11 @@ export class OpenCodeAdapter implements AgentAdapter {
     return this.withCancellation(sessionID, input.signal, async () => {
       const {text: _messageText, ...metrics} = selectTeamContext(input);
       void this.logger?.log("info", "agent.context.prepared", {runId:input.runId,taskId:input.task.id,sessionId:sessionID,...metrics});
-      const lean = input.purpose !== "council" && input.task.toolProfile === "lean" && input.verificationKind === "exact" && input.task.contract?.requireSubmit === true && !input.task.patch;
+      const lean = !input.purpose && input.task.toolProfile === "lean" && input.verificationKind === "exact" && input.task.contract?.requireSubmit === true && !input.task.patch;
       if(lean && this.toolHookAvailable) this.leanSessions.set(sessionID,{input,observed:false});
       else if(lean) void this.logger?.log("info","agent.toolset.filtered",{runId:input.runId,taskId:input.task.id,sessionId:sessionID,toolProfile:"lean",filterStatus:"unsupported"});
       let text: string, channel: string;
-      try { ({text,channel}=await this.collect(sessionID, input, contextPrompt(input))); }
+      try { ({text,channel}=await this.collect(sessionID, input, input.purpose === "debate" ? input.task.instruction : contextPrompt(input))); }
       finally {
         if(this.leanSessions.get(sessionID)?.observed === false) void this.logger?.log("info","agent.toolset.filtered",{runId:input.runId,taskId:input.task.id,sessionId:sessionID,toolProfile:"lean",filterStatus:"not_observed"});
         this.leanSessions.delete(sessionID);

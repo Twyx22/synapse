@@ -24,7 +24,7 @@ export interface SemanticEntry {
 
 export class SemanticMemory {
   private dir: string;
-  constructor(dir: string) { this.dir = dir; void mkdir(dir, { recursive: true, mode: 0o700 }).catch(() => {}); }
+  constructor(dir: string) { this.dir = dir; }
 
   private file(id: string) { return join(this.dir, `semantic_${id.slice("semantic_".length)}.json`); }
 
@@ -42,10 +42,13 @@ export class SemanticMemory {
   }
 
   private async write(entry: SemanticEntry): Promise<void> {
+    await mkdir(this.dir, { recursive: true, mode: 0o700 });
     const file = this.file2(entry.id);
-    const tmp = `${file}.${Date.now()}.tmp`;
-    await writeFile(tmp, JSON.stringify(entry, null, 2), { flag: "wx", mode: 0o600 });
-    await rename(tmp, file);
+    const tmp = `${file}.${randomUUID()}.tmp`;
+    try {
+      await writeFile(tmp, JSON.stringify(entry, null, 2), { flag: "wx", mode: 0o600 });
+      await rename(tmp, file);
+    } finally { await unlink(tmp).catch(() => undefined); }
   }
 
   async search(query: string, limit = 10): Promise<{ hits: (SemanticEntry & { topicHit: boolean })[]; scanned: number }> {
@@ -74,9 +77,7 @@ export class SemanticMemory {
       const raw = JSON.parse(await readFile(this.file2(id), "utf8")) as SemanticEntry;
       raw.invalidates = { at: new Date().toISOString(), reason };
       raw.updatedAt = new Date().toISOString();
-      const tmp = `${this.file2(id)}.tmp`;
-      await writeFile(tmp, JSON.stringify(raw, null, 2), { flag: "wx", mode: 0o600 });
-      await rename(tmp, this.file2(id));
+      await this.write(raw);
     }
   }
 }
