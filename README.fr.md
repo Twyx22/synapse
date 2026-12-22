@@ -46,8 +46,8 @@ Le stockage persistant se trouve sous `${XDG_DATA_HOME:-$HOME/.local/share}/syna
 
 La v2.0.0 est qualifiée sur un hôte OpenCode réel (décembre 2026) ; les limitations connues (L1–L7) sont documentées dans [docs/ROADMAP.md](docs/ROADMAP.md). Licence MIT, projet indépendant d'OpenCode.
 
-## Préversion 2.1.0-rc.1
+## Version stable 2.1.0
 
-[Débat borné entre agents](docs/DEBATE.md) : repérage des contestations explicites sans appel supplémentaire, trois sessions maximum sur autorisation, arbitrage du coordinateur et trace persistante. Qualification réelle OpenCode encore à réaliser.
+[Débat borné entre agents](docs/DEBATE.md) : repérage des contestations explicites sans appel supplémentaire, trois sessions maximum sur autorisation, arbitrage du coordinateur et trace persistante. Qualification fonctionnelle OpenCode documentée dans [les notes de version](release/v2.1.0.md).
 
 [Identité visuelle](docs/BRAND.md) · [Guide de communication (anglais)](docs/COMMUNICATION.md)

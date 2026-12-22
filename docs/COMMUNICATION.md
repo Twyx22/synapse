@@ -36,7 +36,7 @@ https://github.com/Twyx22/synapse
 4. State what remains unmeasured, unsupported or unresolved.
 5. Link installation / rollback and security documentation.
 
-For 2.1.0-rc.1, describe bounded disagreement as a release-candidate capability. Do not present it as qualified or stable until the release evidence establishes it. The verified 2.0.0 baseline does not qualify 2.1.0.
+For 2.1.0, describe bounded disagreement as opt-in and functionally qualified on the host documented in [the release notes](../release/v2.1.0.md). Do not claim universal provider compatibility or measured quality or cost improvements.
 
 ## Boilerplate
 

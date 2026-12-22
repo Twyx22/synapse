@@ -3,6 +3,13 @@
 Notable changes by version.
 
 
+## 2.1.0 — Stable bounded agent disagreement
+
+- Graduates the release candidate after real OpenCode 2.6.6 functional qualification on Arch Linux.
+- Rejects impossible required delivery contracts to ancestors and clarifies phase-specific debate JSON prompts.
+- Adds visual identity and terminal branding.
+- See [release evidence](release/v2.1.0.md) for limitations and validation.
+
 ## 2.1.0-rc.1 — Bounded agent disagreement (release candidate)
 
 - Zero-extra-session candidate discovery from explicit current-attempt peer challenges, surfaced after execution; no semantic conflict or automatic launch claim.

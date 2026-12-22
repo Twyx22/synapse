@@ -1,4 +1,4 @@
-# Bounded disagreement — 2.1.0-rc.1
+# Bounded disagreement — 2.1.0
 
 This opt-in protocol resolves a **specific material disagreement** between two completed task results from the same finished graph. It is distinct from the Evolution Council. The coordinator identifies the disagreement from evidence, not from mere differences in wording. This release candidate surfaces explicit peer challenges automatically after execution. It does not infer semantic contradictions, start debates automatically, or pause a live DAG. It never replaces independent reviews, contract checks or deterministic verification.
 
@@ -37,7 +37,7 @@ Malformed output, provider error or cancellation stops the sequence immediately;
 
 ## Qualification
 
-Local simulated adapter and mocked OpenCode tests cover the protocol, bounds, permissions, persistence, cost classification, cancellation and admission. No real-provider performance, semantic improvement or token savings have been established. Test on a real OpenCode host with conflicting designs and objective fixtures before treating the feature as stable.
+Local simulated adapter and mocked OpenCode tests cover the protocol, bounds, permissions, persistence, cost classification, cancellation and admission. No real-provider performance, semantic improvement or token savings have been established. Real-host functional qualification is recorded in [the 2.1.0 release notes](../release/v2.1.0.md).
 
 ### Real-host release gate (repeatable smoke test)
 
