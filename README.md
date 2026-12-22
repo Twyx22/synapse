@@ -1,13 +1,25 @@
 # Synapse
 
-A collaborative agent runtime for [OpenCode](https://opencode.ai/).
-[Français](README.fr.md)
+![Synapse — Independent intelligence. Collective execution.](assets/brand/banner.svg)
 
-Synapse is an OpenCode V2 plugin for work that benefits from more than one agent. It turns a plan into a dependency graph, runs independent tasks concurrently, and brings their results together in the main session. Workers can exchange messages, submit deliverables and request independent reviews. History stays on your machine, scoped to the project.
+**Coordinate independent agents. Review their work. Keep control.**
 
-The idea is simple: use multiple agents when they help, not just because they are available.
+[Get started](#install-from-source) · [First run](#first-run) · [Architecture](#how-it-fits-together) · [Documentation](#documentation) · [Français](README.fr.md)
 
-## Features
+Synapse is an independent, open-source collaborative agent runtime for [OpenCode V2](https://opencode.ai/). It turns a plan into a dependency graph, executes independent tasks concurrently, and brings the results together in the main session. Workers can exchange messages, submit deliverables and request independent reviews. Run history stays on your machine, scoped to the project.
+
+Built by [Matthieu Simon (Twyx22)](https://github.com/Twyx22) around a simple idea: use multiple agents when they help, not just because they are available.
+
+## What makes Synapse different
+
+| Principle | In practice |
+| --- | --- |
+| **Coordinate deliberately** | Run independent tasks in parallel; enforce dependencies, capacity limits and cancellation. |
+| **Verify handoffs** | Engine-checked submission contracts and independent reviews make work inspectable. |
+| **Measure the work** | Track reported usage and compare execution strategies; cost advice is advisory. |
+| **Keep control** | Workers are read-only by default, history is project-local, and reviewed patches are never merged automatically. |
+
+## Runtime capabilities
 
 - Dependency-graph runs with bounded concurrency, retries and cancellation.
 - Explicit submission contracts (send / retrieve / submit), checked by the engine before independent review.
@@ -98,6 +110,7 @@ Data lives under `${XDG_DATA_HOME:-$HOME/.local/share}/synapse/projects/`, keyed
 | Exact fixtures & lean profile | [docs/TOOLSET.md](docs/TOOLSET.md) |
 | Diagnostics & troubleshooting | [docs/DIAGNOSTICS.md](docs/DIAGNOSTICS.md) |
 | Priorities & releasing | [docs/ROADMAP.md](docs/ROADMAP.md), [docs/RELEASING.md](docs/RELEASING.md) |
+| Brand & communication | [docs/BRAND.md](docs/BRAND.md), [docs/COMMUNICATION.md](docs/COMMUNICATION.md) |
 
 ## Release candidate: 2.1.0-rc.1
 
@@ -118,3 +131,5 @@ honestly `not_measured`. See [docs/V2.md](docs/V2.md).
 Version 2.0.0 is a feature-complete local runtime, qualified on a real OpenCode host in December 2026: plan → execute → review cycles with engine-verified contracts and approved independent reviews, a reviewed patch proposal, and a controlled experiment pair executed through the A–E protocol — the evidence bundle is recorded in [the release notes](release/v2.0.0.md). Known limitations (L1–L7) are documented in [limitations](docs/ROADMAP.md) and the honest checklists in the guides above. Synapse relies on OpenCode permissions and OS privileges — it is not a sandbox, and model output and historical memory are untrusted data. Vulnerabilities go through [the security policy](SECURITY.md). Bugs: [getting help](SUPPORT.md). Contributions welcome: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 MIT licensed — independent of the OpenCode project.
+
+[Brand assets and usage](docs/BRAND.md) · [Communication guide](docs/COMMUNICATION.md)

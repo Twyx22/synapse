@@ -1,7 +1,12 @@
 # Synapse
 
-Runtime collaboratif pour [OpenCode](https://opencode.ai/).
-[English](README.md)
+![Synapse — Independent intelligence. Collective execution.](assets/brand/banner.svg)
+
+**Coordonner des agents indépendants. Relire leur travail. Garder le contrôle.**
+
+Runtime collaboratif pour [OpenCode](https://opencode.ai/), créé par [Matthieu Simon (Twyx22)](https://github.com/Twyx22).
+
+[English](README.md) · [Installation](#installation) · [Documentation](#documentation)
 
 Synapse est un plugin OpenCode V2 pour le travail qui gagne à être mené par plus d'un agent : un plan devient un graphe de dépendances, les tâches indépendantes s'exécutent en parallèle, leurs résultats reviennent dans la session principale. Les workers peuvent échanger des messages, livrer des résultats et demander des revues indépendantes. L'historique reste sur ta machine, scoped par projet.
 
@@ -44,3 +49,5 @@ La v2.0.0 est qualifiée sur un hôte OpenCode réel (décembre 2026) ; les limi
 ## Préversion 2.1.0-rc.1
 
 [Débat borné entre agents](docs/DEBATE.md) : repérage des contestations explicites sans appel supplémentaire, trois sessions maximum sur autorisation, arbitrage du coordinateur et trace persistante. Qualification réelle OpenCode encore à réaliser.
+
+[Identité visuelle](docs/BRAND.md) · [Guide de communication (anglais)](docs/COMMUNICATION.md)
