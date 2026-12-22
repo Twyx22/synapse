@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { brandHeading } from "../src/brand.ts";
 
 test("terminal branding never changes redirected output or dumb terminals", () => {
-  const title = "Synapse diagnostics v2.1.0";
+  const title = "Synapse diagnostics v2.1.1";
   assert.equal(brandHeading(title, false, {}), title);
   assert.equal(brandHeading(title, true, { TERM: "dumb" }), title);
 });

@@ -3,7 +3,7 @@
 Notable changes by version.
 
 
-## Unreleased — Full code audit
+## 2.1.1 — Full code audit
 
 ### Fixed
 - Retried workers now receive the reviewer objection, error and previous result; the engine cleared them before building the prompt.

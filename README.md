@@ -112,7 +112,7 @@ Data lives under `${XDG_DATA_HOME:-$HOME/.local/share}/synapse/projects/`, keyed
 | Priorities & releasing | [docs/ROADMAP.md](docs/ROADMAP.md), [docs/RELEASING.md](docs/RELEASING.md) |
 | Brand & communication | [docs/BRAND.md](docs/BRAND.md), [docs/COMMUNICATION.md](docs/COMMUNICATION.md) |
 
-## Stable release: 2.1.0
+## Stable release: 2.1.1
 
 Opt-in [bounded agent disagreement](docs/DEBATE.md): explicit peer-challenge discovery without extra model calls, three sequential read-only sessions, explicit coordinator arbitration and durable evidence. Real-host functional qualification is recorded in [the release notes](release/v2.1.0.md).
 
