@@ -13,7 +13,7 @@ import type { AgentAdapter, AgentContext, MessageType, PreviousAttempt, RunRecor
 import { SynapseError, SessionTimeoutError } from "./types.ts";
 import { FileStore } from "./store.ts";
 import { newRun, validatePlan } from "./validate.ts";
-import { deliver, event, inbox } from "./bus.ts";
+import { deliver, event, inbox, isActiveMessage } from "./bus.ts";
 
 const clone = <T>(v: T): T => structuredClone(v);
 const terminal = new Set(["completed", "failed", "blocked", "cancelled"]);
@@ -70,7 +70,7 @@ export class Synapse {
       if (sender && sender.status === "running") {
         message.senderAttempt = sender.attempts;
         const evidence = sender.contractEvidence;
-        if (evidence?.attempt === sender.attempts && sender.contract?.sendTo?.includes(to) && message.recipientStatusAtSend && !terminal.has(message.recipientStatusAtSend) && !evidence.sentTo.includes(to)) evidence.sentTo.push(to);
+        if (isActiveMessage(message) && evidence?.attempt === sender.attempts && sender.contract?.sendTo?.includes(to) && message.recipientStatusAtSend && !terminal.has(message.recipientStatusAtSend) && !evidence.sentTo.includes(to)) evidence.sentTo.push(to);
       }
       if (message.recipientStatusAtSend && terminal.has(message.recipientStatusAtSend))
         event(run, "team.message_late", message.id, to);

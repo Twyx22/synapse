@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { AgentAdapter, AgentContext, RunRecord, TaskRecord } from './types.ts';
 import { SynapseError } from './types.ts';
 import { FileStore } from './store.ts';
-import { event } from './bus.ts';
+import { event, isActiveMessage } from './bus.ts';
 
 export const DEBATE_SESSIONS = 3;
 const MAX_DEBATES = 8;
@@ -67,7 +67,7 @@ export function debateCandidates(run: RunRecord, now = Date.now()) {
   for (const m of run.messages) {
     const sender=completed.get(m.from), recipient=completed.get(m.to);
     if(m.type!=='challenge'||!sender||!recipient||sender.id===recipient.id||m.senderAttempt!==sender.attempts) continue;
-    if(m.expiresAt && !(Date.parse(m.expiresAt)>now)) continue;
+    if(!isActiveMessage(m, now)) continue;
     const pair=[sender.id,recipient.id].sort();
     const key=JSON.stringify(pair);
     if(run.debates?.some(d=>d.participants.map(p=>p.taskId).sort().every((id,i)=>id===pair[i]))) continue;

@@ -23,6 +23,8 @@ Run with `synapse_execute` after the user authorizes the work and its cost. For 
 - `sendTo` — a direct message must be observed for each declared recipient before that recipient's terminal state. A broadcast is not enough.
 - `receiveFrom` — the recipient must retrieve, via `synapse_inbox`, a direct message sent by the producer's successful attempt. Pre-loaded context does not count.
 
+Messages with a recorded expiry must still be active at the time of send or retrieval to qualify for the corresponding obligation. Expired messages remain in the historical trace but do not appear in active inboxes.
+
 The engine checks these obligations before the independent review. A violation fails the task or retries it if the attempt ceiling allows; failed dependencies stay blocked. Violations are recorded in `task.contract_error` and visible through `contractEvidence`.
 
 The contract is optional and is never added retroactively to old runs. Contract compliance does not establish result correctness or model comprehension.

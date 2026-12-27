@@ -84,3 +84,10 @@ test("semantic memory: malformed persisted timestamps do not break search", asyn
     assert.equal(result.scanned, 3);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test("verification outcome cannot promote stale exact evidence into procedural memory", () => {
+  const task = { status: "completed", attempts: 2, verification: { kind: "exact", expected: "42" }, verificationEvidence: { attempt: 1, passed: true } } as const;
+  const outcome = outcomeFor(task);
+  assert.equal(outcome.status, "unverified");
+  assert.equal(outcome.source, "unavailable");
+});

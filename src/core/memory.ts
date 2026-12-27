@@ -18,6 +18,7 @@ export async function searchMemory(store: FileStore, query: string, limit = 5) {
   for (const name of selected) {
     try {
       const run = await store.read(name.slice(0,-5));
+      if (typeof run.updatedAt !== 'string' || !Number.isFinite(Date.parse(run.updatedAt))) throw new SynapseError('Invalid run timestamp');
       if (!['completed','failed'].includes(run.status)) continue;
       for (const task of run.tasks) {
         if (!reusable(task) || !task.result || !task.reviewResult) continue;

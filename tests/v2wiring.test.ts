@@ -142,3 +142,16 @@ test("bus: ack/priority/expires validated, acks reference existing messages", as
   assert.ok(msg.expiresAt);
   await assert.rejects(() => engine.send(run.id, "coordinator", "a", "note", "hello", undefined, { priority: "urgent" as never }), /Invalid priority/);
 });
+
+test("bus: expired and malformed persisted messages do not appear in active inbox", async t => {
+  const { dir, store, engine } = await setup();
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const run = await engine.plan("Objective", specs(), 1);
+  const expired = await engine.send(run.id, "coordinator", "a", "note", "expired", undefined, { expiresAt: "2000-01-01T00:00:00Z" });
+  const active = await engine.send(run.id, "coordinator", "a", "note", "active", undefined, { expiresAt: "2999-01-01T00:00:00Z" });
+  const timeless = await engine.send(run.id, "coordinator", "a", "note", "timeless");
+  await store.update(run.id, state => { state.messages.push({ ...expired, id: "malformed", expiresAt: "invalid" }); });
+  const messages = await engine.fetchInbox(run.id, "a");
+  assert.deepEqual(messages.map(m => m.id), [active.id, timeless.id]);
+  assert.equal((await engine.get(run.id)).messages.length, 4, "expired history is retained for audit");
+});

@@ -10,17 +10,17 @@ One line, as your normal user (not root):
 curl -fsSL https://raw.githubusercontent.com/Twyx22/synapse/main/install.sh | bash
 ```
 
-`install.sh` downloads `Synapse-OpenCode-v2.0.0.zip` and `SHA256SUMS.txt` from the release, verifies the archive checksum, extracts it and runs the bundled installer. Pin a release with `SYNAPSE_VERSION=x.y.z` when you do not want the latest. Finish active work and close all OpenCode clients first.
+`install.sh` downloads the ZIP corresponding to the selected release and `SHA256SUMS.txt`, verifies the archive checksum, extracts it and runs the bundled installer. Pin a release with `SYNAPSE_VERSION=x.y.z` when you do not want the latest. Finish active work and close all OpenCode clients first.
 
-An optional second argument is an absolute destination; the default is `~/.local/share/synapse-opencode` (or `$XDG_DATA_HOME/synapse-opencode` when set). The parent must exist. The installer needs Node.js 22+, npm, curl, realpath, flock and OpenCode, and a zip extractor (`unzip`, `bsdunzip` or `python3`).
+Pass an optional absolute destination to the one-line wrapper with `bash -s -- /absolute/install/path`; the default is `~/.local/share/synapse-opencode` (or `$XDG_DATA_HOME/synapse-opencode` when set). The parent must exist. The installer needs Node.js 22+, npm, curl, realpath, flock and OpenCode, and a zip extractor (`unzip`, `bsdunzip` or `python3`).
 
-Manual equivalent, if you prefer not to pipe a script into bash: download the ZIP and `SHA256SUMS.txt` from the same release, run `sha256sum -c SHA256SUMS.txt`, extract the ZIP, then run `bash synapse-opencode/scripts/install-synapse.sh Synapse-OpenCode-v2.0.0.zip`.
+Manual equivalent, if you prefer not to pipe a script into bash: download the ZIP, `install.sh` and `SHA256SUMS.txt` from the same release, run `sha256sum -c SHA256SUMS.txt`, extract the ZIP, then run the bundled installer with that same ZIP (for example `bash synapse-opencode/scripts/install-synapse.sh Synapse-OpenCode-v2.1.1.zip`).
 
 Staging directories, backups and the install lock live in `~/.local/state/synapse/` (or `$XDG_STATE_HOME/synapse/`), never beside the destination. Backups and staging are retained there for inspection, even on success.
 
 ## Source checkout
 
-From the checkout, use `npm install` (or `npm ci` once a reviewed lockfile is committed), `npm test`, and `npm run typecheck`. Run `npm run setup -- --global --dry-run` to preview, then `npm run setup -- --global` to register globally. Use `--project /absolute/path` instead for project-local setup. Existing comments remain in the backup, not the rewritten JSONC. Restart the service and open a fresh session. Setup alone does not back up an entire existing installation; use the versioned installer for upgrades.
+From the checkout, use `npm ci` with the committed lockfile, `npm test`, and `npm run typecheck`. Run `npm run setup -- --global --dry-run` to preview, then `npm run setup -- --global` to register globally. Use `--project /absolute/path` instead for project-local setup. Existing comments remain in the backup, not the rewritten JSONC. Restart the service and open a fresh session. Setup alone does not back up an entire existing installation; use the versioned installer for upgrades.
 
 ## Verify
 

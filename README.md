@@ -40,7 +40,7 @@ OpenCode V2, Node.js 22 or newer, npm. Linux is the primary tested environment. 
 Clone this repository into a stable directory — moving it later can change the project identity of stored runs — then:
 
 ```sh
-npm install
+npm ci
 npm test
 npm run typecheck
 npm run setup -- --global --dry-run   # preview what will change
@@ -63,7 +63,7 @@ One line, as your normal user (not root):
 curl -fsSL https://raw.githubusercontent.com/Twyx22/synapse/main/install.sh | bash
 ```
 
-It downloads the release archive, verifies it against the published `SHA256SUMS.txt`, and runs the bundled installer. Pin a release with `SYNAPSE_VERSION=x.y.z`. The default destination is `~/.local/share/synapse-opencode`; pass an absolute path as a second argument to override it. Staging, backups and the install lock are written to `~/.local/state/synapse/`.
+It downloads the release archive, verifies it against the published `SHA256SUMS.txt`, and runs the bundled installer. Pin a release with `SYNAPSE_VERSION=x.y.z`. The default destination is `~/.local/share/synapse-opencode`; override it by passing an absolute destination to the wrapper, e.g. `curl -fsSL https://raw.githubusercontent.com/Twyx22/synapse/main/install.sh | bash -s -- /absolute/install/path`. Staging, backups and the install lock are written to `~/.local/state/synapse/`.
 
 Finish active runs and close OpenCode first. Keep the installation path stable between upgrades. The installer backs up the old installation and configuration; [installation and rollback](docs/INSTALLATION.md) covers the details and the manual rollback procedure.
 
