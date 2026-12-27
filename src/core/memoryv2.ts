@@ -60,6 +60,7 @@ export class SemanticMemory {
       scanned++;
       try {
         const e = JSON.parse(await readFile(join(this.dir, name), "utf8")) as SemanticEntry;
+        if (typeof e.createdAt !== "string" || !Number.isFinite(Date.parse(e.createdAt))) continue; // malformed persisted timestamp
         if (e.invalidates?.at) continue; // invalidated knowledge is not returned
         const text = `${e.topic} ${e.payload}`.toLowerCase();
         const score = terms.reduce((n, t) => n + (text.includes(t) ? 1 : 0), 0);

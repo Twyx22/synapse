@@ -67,3 +67,20 @@ test("semantic memory: an exact topic match must not be hidden by earlier payloa
     assert.equal(result.hits[0]?.topic, "Target topic");
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+
+test("semantic memory: malformed persisted timestamps do not break search", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "synapse-memory-corrupt-"));
+  try {
+    const { writeFile } = await import("node:fs/promises");
+    const mem = new SemanticMemory(dir);
+    const valid = await mem.save({ topic: "Cache", payload: "cache", kind: "note", confidence: "declared" });
+    for (const [prefix, createdAt] of [["1", null], ["2", "invalid"]]) {
+      const id = `semantic_${String(prefix).repeat(8)}-0000-4000-8000-000000000000`;
+      await writeFile(join(dir, `${id}.json`), JSON.stringify({ ...valid, id, createdAt }));
+    }
+    const result = await mem.search("cache");
+    assert.deepEqual(result.hits.map(hit => hit.id), [valid.id]);
+    assert.equal(result.scanned, 3);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
