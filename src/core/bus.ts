@@ -8,7 +8,7 @@ export function deliver(run: RunRecord, from: string, to: string, type: MessageT
   if (to !== "all" && to !== "coordinator" && !ids.has(to)) throw new SynapseError("Unknown message recipient");
   if (type === "improvement" && to !== "coordinator") throw new SynapseError("Improvement feedback must target coordinator");
   if (opts.ackOf !== undefined && !run.messages.some(m => m.id === opts.ackOf)) throw new SynapseError("ackOf references an unknown message");
-  if (opts.expiresAt !== undefined && Number.isNaN(Date.parse(opts.expiresAt))) throw new SynapseError("Invalid expiresAt timestamp");
+  if (opts.expiresAt !== undefined && (typeof opts.expiresAt !== "string" || !Number.isFinite(Date.parse(opts.expiresAt)))) throw new SynapseError("Invalid expiresAt timestamp");
   if (opts.priority !== undefined && !["high", "normal"].includes(opts.priority)) throw new SynapseError("Invalid priority");
   if (typeof body !== "string" || !body.trim() || body.length > 12_000) throw new SynapseError("Empty or oversized message");
   const message: TeamMessage = { id: randomUUID(), at: new Date().toISOString(), runId: run.id, from, to, type, body,
@@ -22,8 +22,14 @@ export function deliver(run: RunRecord, from: string, to: string, type: MessageT
   return message;
 }
 
+/** Expiry affects active delivery, not the retained audit trail. */
+export function isActiveMessage(message: Pick<TeamMessage, "expiresAt">, now = Date.now()): boolean {
+  return message.expiresAt === undefined || (typeof message.expiresAt === "string" && Date.parse(message.expiresAt) > now);
+}
+
 export function inbox(run: RunRecord, recipient: string): TeamMessage[] {
-  const relevant = run.messages.filter(m => m.to === "all" || m.to === recipient || m.from === recipient);
+  const now = Date.now();
+  const relevant = run.messages.filter(m => isActiveMessage(m, now) && (m.to === "all" || m.to === recipient || m.from === recipient));
   const selected = new Set(relevant.slice(-60));
   // A chatty broadcast must not push a contractual handoff out of reach: keep each required sender's latest.
   for (const sender of run.tasks.find(t => t.id === recipient)?.contract?.receiveFrom ?? []) {

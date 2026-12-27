@@ -61,3 +61,24 @@ test('historical metadata export drops malformed rows and unknown nested fields'
  const at=new Date().toISOString();const row=JSON.stringify({at,event:'agent.wait.completed',level:'info',fields:{durationMs:42,unexpected:{comment:'PRIVATE'},error:{message:'Worker returned no result PRIVATE'}}});
  const parsed=JSON.parse(exportLogMetadata(row+'\n{broken\n').trim());assert.deepEqual(parsed.fields,{durationMs:42,errorCategory:'empty_result'});
 });
+
+test('episodic memory ignores malformed persisted run timestamps without losing healthy hits', async t => {
+  const {dir,store}=await fixture(t);
+  const engine=new Synapse(store,{execute:async()=>({text:'unique evidence'}),review:async()=>({approved:true,reason:'checked'})});
+  const runs=[];
+  for(let i=0;i<3;i++) runs.push(await engine.run((await engine.plan('unique study',[{id:'a',title:'a',instruction:'x'}])).id));
+  for (const [run,updatedAt] of [[runs[0],null],[runs[1],'invalid']] as const) {
+    await writeFile(join(dir,run.id+'.json'),JSON.stringify({...run,updatedAt}));
+  }
+  const memory=await searchMemory(store,'unique');
+  assert.deepEqual(memory.hits.map(h=>h.runId),[runs[2].id]);
+  assert.equal(memory.unreadable,2);
+});
+
+test('run inventory counts malformed timestamps as unreadable', async t => {
+  const {dir,store}=await fixture(t);
+  const run=newRun('inventory',[{id:'a',title:'a',instruction:'x'}],1);
+  await store.create(run);
+  await writeFile(join(dir,run.id+'.json'),JSON.stringify({...run,updatedAt:'not-a-date'}));
+  assert.deepEqual(await store.inventory(),{runs:[],unreadable:1});
+});

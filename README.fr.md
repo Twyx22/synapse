@@ -17,7 +17,7 @@ L'objectif n'est pas de multiplier les agents, mais de les utiliser lorsqu'ils a
 **Depuis les sources** (Node.js 22+, npm) :
 
 ```sh
-npm install
+npm ci
 npm test
 npm run typecheck
 npm run setup -- --global --dry-run   # aperçu
@@ -26,10 +26,12 @@ npm run setup -- --global             # enregistrement global
 
 Pour un seul projet : `npm run setup -- --project /chemin/absolu`. Redémarre OpenCode puis vérifie `synapse_version`, `synapse_doctor` et `npm run health -- --project /chemin/absolu`.
 
-**Depuis une release Linux** : ZIP versionné + installateur + `SHA256SUMS.txt` dans la release, vérifier les empreintes, fermer OpenCode puis :
+**Depuis une release Linux** : télécharge les fichiers de la même release (ZIP versionné, `install.sh` et `SHA256SUMS.txt`), ferme OpenCode puis, par exemple pour la v2.1.1 :
 
 ```sh
-bash install-synapse-v2.0.0.sh Synapse-OpenCode-v2.0.0.zip
+sha256sum -c SHA256SUMS.txt
+unzip Synapse-OpenCode-v2.1.1.zip
+bash synapse-opencode/scripts/install-synapse.sh Synapse-OpenCode-v2.1.1.zip
 ```
 
 Garde un chemin d'installation stable ; installation et rollback : [docs/INSTALLATION.md](docs/INSTALLATION.md). Sans OpenCode : `npm run demo` (adaptateur simulé).

@@ -27,7 +27,7 @@ export class FileStore {
   async inventory(): Promise<{ runs: { id: string; objective: string; status: string; updatedAt: string }[]; unreadable: number }> {
     await mkdir(this.directory, { recursive: true });
     const names = (await readdir(this.directory)).filter(n => /^run_[a-f0-9-]{36}\.json$/.test(n));
-    const records = (await Promise.all(names.map(n => this.read(n.slice(0, -5)).catch(() => undefined)))).filter(r => typeof r?.updatedAt === "string") as RunRecord[];
+    const records = (await Promise.all(names.map(n => this.read(n.slice(0, -5)).catch(() => undefined)))).filter(r => typeof r?.updatedAt === "string" && Number.isFinite(Date.parse(r.updatedAt))) as RunRecord[];
     return { unreadable: names.length - records.length,
       runs: records.map(({ id, objective, status, updatedAt }) => ({ id, objective, status, updatedAt }))
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) };

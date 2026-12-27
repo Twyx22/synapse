@@ -28,11 +28,12 @@ export interface VerificationOutcome {
 }
 
 /** Derive (never store speculation): the outcome follows the recorded evidence only. */
-export function outcomeFor(task: Pick<TaskRecord, "status" | "verification" | "verificationEvidence" | "reviewResult" | "error">): VerificationOutcome {
+export function outcomeFor(task: Pick<TaskRecord, "status" | "attempts" | "verification" | "verificationEvidence" | "reviewResult" | "error">): VerificationOutcome {
   const deterministic = task.verification?.kind === "exact";
-  const passedVerification = task.verificationEvidence?.passed;
-  const reviewed = Boolean(task.reviewResult);
-  const source: EvidenceSource = deterministic ? "local" : reviewed || passedVerification !== undefined ? "local" : "unavailable";
+  const passedVerification = deterministic && task.verificationEvidence?.attempt === task.attempts
+    && typeof task.verificationEvidence?.passed === "boolean" ? task.verificationEvidence.passed : undefined;
+  const reviewed = typeof task.reviewResult === "string" && !!task.reviewResult.trim();
+  const source: EvidenceSource = reviewed || passedVerification !== undefined ? "local" : "unavailable";
   if (task.status === "blocked") return { status: "blocked", level: "none", source, provenance: "observed", reason: "blocked by an upstream failure" };
   if (task.status === "failed") return { status: "failed", level: deterministic && passedVerification === false ? "deterministic_check" : "none", source, provenance: "observed", reason: task.error?.slice(0, 200) ?? "task failed" };
   if (task.status !== "completed") return { status: "unverified", level: "none", source, provenance: "observed", reason: `status ${task.status}` };

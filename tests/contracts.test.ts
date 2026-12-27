@@ -84,3 +84,18 @@ test("required sendTo cannot target a direct or transitive ancestor",()=>{
  assert.throws(()=>validatePlan("transitive",[a,b,{...c,contract:{sendTo:["a"]}}]),/sendTo a for c targets an ancestor/);
  assert.doesNotThrow(()=>validatePlan("forward",[{...a,contract:{sendTo:["c"]}},b,c]));
 });
+
+test("an already expired handoff cannot satisfy a required send", async () => {
+ let f:Awaited<ReturnType<typeof fixture>>;
+ f=await fixture({execute:async c=>{
+   if(c.task.id==="a") await f.engine.send(c.runId,"a","b","evidence","expired handoff",1,{expiresAt:"2000-01-01T00:00:00Z"});
+   return {text:"done",channel:"submit"};
+ }});
+ try {
+   const r=await f.engine.run((await f.engine.plan("expired handoff",plan)).id);
+   assert.equal(r.tasks[0].status,"failed");
+   assert.deepEqual(r.tasks[0].contractEvidence?.missing,["direct send to b"]);
+   assert.equal(r.tasks[1].status,"blocked");
+   assert.equal(r.messages.length,1);
+ } finally {await f.cleanup();}
+});
