@@ -36,7 +36,7 @@ export function classifyProviderError(value: unknown): ProviderCategory | undefi
 export function terminalFailure(messages: readonly unknown[]): ProviderCategory | undefined {
   for(let i=messages.length-1;i>=0;i--) {
     const row=object(messages[i]);
-    if(row?.type==='user'||row?.role==='user')break;
+    if(row?.type==='user'||row?.role==='user'||object(row?.info)?.role==='user')break;
     if(row?.type!=='idle')continue;
     if(row.outcome==='failed')return classifyProviderError(row.error)??'session_failed';
     if(row.outcome==='interrupted')return 'session_interrupted';

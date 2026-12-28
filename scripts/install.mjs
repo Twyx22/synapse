@@ -85,7 +85,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     let directory, global = false, dryRun = false;
     for (let i = 0; i < args.length; i++) {
-      if (args[i] === '--project' && args[i+1]) directory = args[++i];
+      if (args[i] === '--project' && args[i+1] && !args[i+1].startsWith('-')) directory = args[++i];
       else if (args[i] === '--global') global = true;
       else if (args[i] === '--dry-run') dryRun = true;
       else throw new Error('Usage: npm run setup -- --project /path/to/project [--dry-run] OR --global [--dry-run]');

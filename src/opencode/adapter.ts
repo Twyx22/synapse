@@ -5,7 +5,7 @@ import type { CostLedger } from "../core/ledger.ts";
 import { sessionUsage, contextUsage, visibleStepProfile, type UsageSnapshot } from "../core/cost.ts";
 import { selectTeamContext } from "../core/context.ts";
 import type { AgentAdapter, AgentContext, AgentResult, ReviewResult } from "../core/types.ts";
-import { SessionTimeoutError } from "../core/types.ts";
+import { SessionTimeoutError, SessionUnconfirmedError } from "../core/types.ts";
 import type { DiagnosticLogger } from "../core/diagnostics.ts";
 
 /** A narrow contract matching OpenCode V2's documented ctx.session methods.
@@ -33,7 +33,9 @@ function lastAssistantText(messages: readonly unknown[]): string {
     const row = record(message);
     if (!row) continue;
     const info = record(row.info);
-    if ((info?.role ?? row.role ?? row.type) !== "assistant") continue;
+    const role = info?.role ?? row.role ?? row.type;
+    if (role === "user") break; // never reuse a deliverable from an earlier request
+    if (role !== "assistant") continue;
     const items = row.content ?? row.parts ?? info?.content;
     if (Array.isArray(items)) {
       const text = items.map(record).filter(p => p?.type === "text" && typeof p.text === "string")
@@ -224,10 +226,14 @@ export class OpenCodeAdapter implements AgentAdapter {
       void this.logger?.log(text ? "info" : "warn", "agent.result.context", { ...fields, ...contextShape(messages), responseLength: text.length });
       return { text, channel: "context" };
     } catch(error) {
-      if(input.signal.aborted || error instanceof SessionTimeoutError || error instanceof ProviderSessionError)throw error;
+      if(input.signal.aborted || error instanceof SessionTimeoutError)throw error;
+      // A failed prompt/wait transport does not establish that the host stopped.
+      if(!settled)void this.cancel(sessionID).catch(()=>undefined);
+      if(error instanceof ProviderSessionError)throw error;
       const category=classifyProviderError(error);
       if(category)this.provider.mark(sessionID,category,"host_error");
       checkFailure();
+      if(!settled)throw new SessionUnconfirmedError(`Session state unconfirmed during ${phase}; remote interruption requested, not confirmed`);
       throw error;
     } finally {
       this.provider.close(sessionID);this.providerFields.delete(sessionID);
@@ -321,10 +327,10 @@ export class OpenCodeAdapter implements AgentAdapter {
     this.restrictedSessions.add(session.id);
     if(this.ledger)try {await this.ledger.start({runId:input.runId,sessionId:session.id,role:input.purpose??kind});}
     catch {void this.logger?.log("warn","agent.ledger.write_error",{runId:input.runId,sessionId:session.id});}
-    input.onSession?.(session.id);
-    void this.logger?.log("info", "agent.session.created", { runId: input.runId, taskId: input.task.id, sessionId: session.id, role: input.purpose ?? kind });
     const setupAt = Date.now();
     try {
+    input.onSession?.(session.id);
+    void this.logger?.log("info", "agent.session.created", { runId: input.runId, taskId: input.task.id, sessionId: session.id, role: input.purpose ?? kind });
     if(input.signal.aborted)throw new Error("Cancelled");
     await this.setupCall(input,setupDeadline,()=>this.sessions.switchAgent({ sessionID: session.id, agent: (kind === "worker" ? input.task.routing?.agentApplied : undefined) ?? "plan" }));
     // Routing only ever moves the worker; reviewers keep the default agent. Best-effort restricted policy; the real security boundary is OpenCode's permissions.

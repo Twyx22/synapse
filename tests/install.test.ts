@@ -52,3 +52,15 @@ test('installer refuses stale entries with custom options instead of silently lo
   try {const {mkdir}=await import('node:fs/promises');const old=join(dir,'old');await mkdir(old);await writeFile(join(old,'package.json'),'{"name":"synapse-opencode"}');const path=join(dir,'opencode.jsonc'),original=JSON.stringify({plugins:[{package:old,enabled:false}]});await writeFile(path,original);await assert.rejects(install({directory:dir,plugin:join(dir,'current')}),/custom options/);assert.equal(await readFile(path,'utf8'),original);}
   finally{await rm(dir,{recursive:true,force:true});}
 });
+
+test('installer rejects a missing project path rather than consuming the dry-run flag',async()=>{
+ const {spawnSync}=await import('node:child_process');const {fileURLToPath}=await import('node:url');
+ const dir=await mkdtemp(join(tmpdir(),'synapse-install-missing-project-'));
+ try{
+   const script=fileURLToPath(new URL('../scripts/install.mjs',import.meta.url));
+   const result=spawnSync(process.execPath,[script,'--project','--dry-run'],{cwd:dir,encoding:'utf8'});
+   assert.notEqual(result.status,0);
+   assert.match(result.stderr,/Usage:/);
+   const {readdir}=await import('node:fs/promises');assert.deepEqual(await readdir(dir),[]);
+ }finally{await rm(dir,{recursive:true,force:true});}
+});

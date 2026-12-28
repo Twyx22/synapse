@@ -31,7 +31,7 @@ The contract is optional and is never added retroactively to old runs. Contract 
 
 ## Session timeouts
 
-`timeoutSeconds` — integer from 10 to 1800, default 600. It bounds prompt/wait/context collection for one worker or review session, not the whole graph. Expiration records `agent.timeout`, requests session interruption and fails the attempt without an automatic worker retry. An unconfirmed remote interruption must be inspected in OpenCode; it does not prove that billing stopped. Heartbeats are adapter activity, not proof of generation.
+`timeoutSeconds` — integer from 10 to 1800, default 600. It bounds prompt/wait/context collection for one worker or review session, not the whole graph. Expiration records `agent.timeout`, requests session interruption and fails the attempt without an automatic worker retry. A prompt or wait transport failure before settlement also requests interruption and fails closed without automatic retry, because remote work may still be running. An unconfirmed remote interruption must be inspected in OpenCode; it does not prove that billing stopped. Heartbeats are adapter activity, not proof of generation.
 
 ## Monitoring and testing
 
