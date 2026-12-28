@@ -137,6 +137,11 @@ export class SynapseError extends Error {
   constructor(message: string) { super(message); this.name = "SynapseError"; }
 }
 
+/** A host transport failure before settlement is not evidence that remote work stopped. */
+export class SessionUnconfirmedError extends Error {
+  constructor(message: string) { super(message); this.name = "SessionUnconfirmedError"; }
+}
+
 /** A timeout is not evidence that the remote session stopped. Never auto-retry it. */
 export class SessionTimeoutError extends Error {
   constructor(message: string) { super(message); this.name = "SessionTimeoutError"; }

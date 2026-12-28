@@ -10,7 +10,7 @@ import { topology } from "./topology.ts";
 import { ExperimentStore } from "./experiments.ts";
 import { extractPatch } from "./contributions.ts";
 import type { AgentAdapter, AgentContext, MessageType, PreviousAttempt, RunRecord, TaskRecord, TaskSpec, TeamMessage } from "./types.ts";
-import { SynapseError, SessionTimeoutError } from "./types.ts";
+import { SynapseError, SessionTimeoutError, SessionUnconfirmedError } from "./types.ts";
 import { FileStore } from "./store.ts";
 import { newRun, validatePlan } from "./validate.ts";
 import { deliver, event, inbox, isActiveMessage } from "./bus.ts";
@@ -206,7 +206,7 @@ export class Synapse {
       if (signal.aborted) return;
       await this.mutateTask(id, taskId, (run, record) => {
         if (run.status === "cancelled") return;
-        record.status = error instanceof SessionTimeoutError || error instanceof ProviderSessionError ? "failed" : record.attempts < record.maxAttempts ? "pending" : "failed";
+        record.status = error instanceof SessionTimeoutError || error instanceof SessionUnconfirmedError || error instanceof ProviderSessionError ? "failed" : record.attempts < record.maxAttempts ? "pending" : "failed";
         record.error = String(error).slice(0, 2000);
         record.failureSource = error instanceof ProviderSessionError ? error.source : undefined;
         if (attemptFinished) record.reviewResult = record.error;

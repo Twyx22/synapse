@@ -100,3 +100,15 @@ test('offline CLI migrates then resolves XDG records even after the old director
   assert.match(call('monitor','--once'),new RegExp(run.id));
   const report=JSON.parse(call('report','--run',run.id));assert.equal(report.runCount,1);assert.ok(report.filePath.startsWith(f.loc.directory+'/reports/'));
 });
+
+test('migration and doctor reject malformed historical timestamps while archiving readable data',async t=>{
+ const f=await fixture(t);const run=await f.engine.plan('timestamp validation',f.specs,1);
+ await writeFile(join(f.loc.legacy,run.id+'.json'),JSON.stringify({...run,updatedAt:'not-a-date'}));
+ const id='semantic_00000000-0000-4000-8000-000000000001';
+ await mkdir(join(f.loc.legacy,'memory'),{recursive:true});
+ await writeFile(join(f.loc.legacy,'memory',id+'.json'),JSON.stringify({schema:1,id,topic:'cache',payload:'evidence',createdAt:'invalid'}));
+ const before=await storageDoctor(f.loc);assert.equal(before.legacy.invalid,2);assert.equal(before.legacy.runs,0);assert.equal(before.legacy.other,0);
+ const result=await migrateStorage(f.loc);assert.equal(result.invalid,2);assert.equal(result.imported,0);
+ assert.ok('backup' in result);if(!('backup' in result))throw Error('missing backup');
+ assert.equal(JSON.parse(await readFile(join(result.backup!,run.id+'.json'),'utf8')).updatedAt,'not-a-date');
+});

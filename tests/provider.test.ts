@@ -70,3 +70,32 @@ test('coordinator usage tool binds caller identity and rejects restricted sessio
  await registerTools({transform:async fn=>fn({namespace:()=>{},add:d=>{defs.set(d.name,d);}})},engine,undefined,undefined,id=>id==='worker',undefined,undefined,undefined,async id=>{observed=id;return {scope:'test'};});const tool=defs.get('coordinator_usage')!;
  await assert.rejects(tool.execute({},{sessionID:'worker',signal:new AbortController().signal}));assert.equal(observed,undefined);await tool.execute({sessionID:'forged'},{sessionID:'coordinator',signal:new AbortController().signal});assert.equal(observed,'coordinator');
 });
+
+test('context from an earlier request cannot become the latest deliverable or failure',async()=>{
+ const {lastAssistantText}=await import('../src/opencode/adapter.ts');
+ assert.equal(lastAssistantText([{type:'assistant',text:'old result'},{type:'user',text:'new request'},{type:'idle'}]),'');
+ assert.equal(lastAssistantText([{info:{role:'assistant'},parts:[{type:'text',text:'old result'}]},{info:{role:'user'},parts:[]}]),'');
+ assert.equal(terminalFailure([...failed,{info:{role:'user'},parts:[]}]),undefined);
+});
+
+test('a failed wait with unknown remote state is interrupted and not automatically retried',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'synapse-wait-failure-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ let created=0,interrupted=0;
+ const adapter=new OpenCodeAdapter(api({create:async()=>({id:'s'+(++created)}),wait:async()=>{throw Error('transport disconnected');},interrupt:async()=>{interrupted++;}}));
+ const engine=new Synapse(new FileStore(dir),adapter);
+ const result=await engine.run((await engine.plan('wait disconnect',[{...fixture,maxAttempts:3}])).id);
+ assert.equal(result.tasks[0].status,'failed');
+ assert.equal(result.tasks[0].attempts,1);
+ assert.equal(created,1);
+ assert.equal(interrupted,1);
+ assert.match(result.tasks[0].error!,/remote interruption requested, not confirmed/);
+});
+
+test('session registration callback failure closes the ledger and interrupts before any prompt',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'synapse-registration-failure-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ let interrupted=0;const ledger=new CostLedger(dir);
+ const adapter=new OpenCodeAdapter(api({prompt:async()=>assert.fail('unexpected prompt'),interrupt:async()=>{interrupted++;}}),undefined,undefined,ledger);
+ await assert.rejects(adapter.execute({...context(),onSession:()=>{throw Error('registration failed');}}),/registration failed/);
+ assert.equal(interrupted,1);
+ const result=await ledger.summary('','r');assert.equal(result.ledger.started,1);assert.equal(result.ledger.finished,1);assert.equal(result.ledger.unfinished,0);
+});
