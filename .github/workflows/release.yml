@@ -5,6 +5,15 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a stable GitHub release from the validated main commit
+        type: boolean
+        default: false
+      expected_sha:
+        description: Full, independently validated main commit SHA (required to publish)
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -14,6 +23,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Require explicit release commit
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$EXPECTED_SHA" = "$GITHUB_SHA"
+          test "$EXPECTED_SHA" = "$(git rev-parse HEAD)"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -34,3 +54,58 @@ jobs:
           name: synapse-release-assets
           path: release-assets/*
           if-no-files-found: error
+
+  # Manual publication only. The package job is read-only and must succeed first.
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Download and verify the exact build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          set -euo pipefail
+          test "$EXPECTED_SHA" = "$GITHUB_SHA"
+          test "$EXPECTED_SHA" = "$(git rev-parse HEAD)"
+          gh run download "$GITHUB_RUN_ID" --name synapse-release-assets --dir release-assets
+          cd release-assets
+          sha256sum -c SHA256SUMS.txt
+      - name: Create, verify and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          set -euo pipefail
+          version=$(node -p 'require("./package.json").version')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version"
+          archive="Synapse-OpenCode-$tag.zip"
+          # Never publish over an existing tag or release (including a draft).
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag"; then
+            echo "Release tag already exists; investigate manually." >&2
+            exit 1
+          else
+            test "$?" -eq 2
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; investigate manually." >&2
+            exit 1
+          fi
+          gh release create "$tag" --draft --target "$EXPECTED_SHA" \
+            --title "Synapse $tag" --notes-file "release/$tag.md" \
+            "release-assets/$archive" release-assets/install.sh release-assets/SHA256SUMS.txt
+          # Fetch uploaded assets from the draft and verify against the exact build.
+          gh release download "$tag" --pattern "$archive" --pattern install.sh --pattern SHA256SUMS.txt --dir release-verify
+          cmp release-assets/SHA256SUMS.txt release-verify/SHA256SUMS.txt
+          (cd release-verify && sha256sum -c SHA256SUMS.txt)
+          gh release edit "$tag" --draft=false --latest
+          gh release view "$tag" --json tagName,isDraft,isPrerelease,url,assets

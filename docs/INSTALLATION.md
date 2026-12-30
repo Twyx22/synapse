@@ -14,7 +14,7 @@ curl -fsSL https://raw.githubusercontent.com/Twyx22/synapse/main/install.sh | ba
 
 Pass an optional absolute destination to the one-line wrapper with `bash -s -- /absolute/install/path`; the default is `~/.local/share/synapse-opencode` (or `$XDG_DATA_HOME/synapse-opencode` when set). The parent must exist. The installer needs Node.js 22+, npm, curl, realpath, flock and OpenCode, and a zip extractor (`unzip`, `bsdunzip` or `python3`).
 
-Manual equivalent, if you prefer not to pipe a script into bash: download the ZIP, `install.sh` and `SHA256SUMS.txt` from the same release, run `sha256sum -c SHA256SUMS.txt`, extract the ZIP, then run the bundled installer with that same ZIP (for example `bash synapse-opencode/scripts/install-synapse.sh Synapse-OpenCode-v2.1.1.zip`).
+Manual equivalent, if you prefer not to pipe a script into bash: download the ZIP, `install.sh` and `SHA256SUMS.txt` from the same release, run `sha256sum -c SHA256SUMS.txt`, extract the ZIP, then run the bundled installer with that same ZIP (for example `bash synapse-opencode/scripts/install-synapse.sh Synapse-OpenCode-v2.1.2.zip`).
 
 Staging directories, backups and the install lock live in `~/.local/state/synapse/` (or `$XDG_STATE_HOME/synapse/`), never beside the destination. Backups and staging are retained there for inspection, even on success.
 

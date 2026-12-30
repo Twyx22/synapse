@@ -98,7 +98,7 @@ test('OpenCode adapter uses restricted debate prompt and accounts for debate sep
   const api:SessionApi={create:async()=>({id:'debate-session'}),switchAgent:async()=>{},update:async x=>{denied=x.permissions.map(p=>p.action);},prompt:async x=>{prompt=x.text;},wait:async()=>{},context:async()=>[{role:'assistant',text:opening}],interrupt:async()=>{}};
   const adapter=new OpenCodeAdapter(api,undefined,undefined,ledger);
   await adapter.execute({runId:run.id,objective:'advisory',task:{...run.tasks[0],instruction:'dedicated prompt',status:'running'},dependencies:[],messages:[],signal:new AbortController().signal,purpose:'debate'});
-  assert.equal(prompt,'dedicated prompt');assert.equal(adapter.isRestricted('debate-session'),true);assert.ok(denied.includes('edit')&&denied.includes('shell')&&denied.includes('subagent'));
+  assert.equal(prompt,'dedicated prompt');assert.equal(adapter.isRestricted('debate-session'),true);assert.ok(denied.includes('edit')&&denied.includes('shell')&&denied.includes('opencode_api')&&denied.includes('subagent'));
   const cost=await ledger.summary('',run.id);assert.equal(cost.byRole.debate.sessions,1);assert.equal(cost.byRole.worker.sessions,0);
 });
 

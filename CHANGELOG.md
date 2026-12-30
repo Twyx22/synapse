@@ -3,6 +3,20 @@
 Notable changes by version.
 
 
+## 2.1.2 — OpenCode 2.7 compatibility and reliability
+
+### Fixed
+- Expired or malformed messages no longer count as current inbox deliveries, required handoffs or debate challenges; retained history remains available for audit.
+- Invalid run and semantic-memory timestamps are excluded from active history, search and migration; readable invalid records remain in migration backups.
+- Deterministic verification uses only valid evidence from the current attempt; new failures cannot inherit stale verification.
+- An adapter cannot reuse an assistant response or failure from a previous user request. Unconfirmed prompt/wait transport failures request interruption and do not spawn automatic replacement sessions; failed session registration closes the ledger and requests interruption.
+- Installer rejects a missing `--project` argument without consuming `--dry-run`.
+
+### Compatibility and security
+- Update the OpenCode SDK and lockfile to 2.7.0, including compatible transitive dependency updates; TypeScript 7.1.2 is retained from the post-2.1.1 dependency updates.
+- Explicitly deny the new `opencode_api` permission for restricted worker, reviewer and debate sessions, alongside existing shell, edit and web restrictions. OpenCode and OS permissions remain the security boundary, not a Synapse sandbox.
+- Keep runtime, package, lockfile, release installer and documentation version references consistent.
+
 ## 2.1.1 — Full code audit
 
 ### Fixed

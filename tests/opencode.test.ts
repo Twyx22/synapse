@@ -19,7 +19,7 @@ test("OpenCode V2 assistant response extraction and strict reviewer parsing", ()
 
 test("OpenCode adapter spawns read-only sessions, runs worker and reviewer", async () => {
   const sessions: string[] = [];
-  const restrictions: unknown[] = [];
+  const restrictions: Parameters<SessionApi["update"]>[0]["permissions"][] = [];
   const mock: SessionApi = {
     create: async () => ({ id: `session-${sessions.push("new")}` }),
     switchAgent: async ({ agent }) => { assert.equal(agent, "plan"); },
@@ -38,6 +38,11 @@ test("OpenCode adapter spawns read-only sessions, runs worker and reviewer", asy
   assert.equal(review.approved, true);
   assert.deepEqual(calls, ["session-1", "session-2"]);
   assert.equal(restrictions.length, 2);
+  for (const permissions of restrictions) {
+    for (const action of ["edit", "shell", "opencode_api", "external_directory", "webfetch", "subagent"]) {
+      assert.deepEqual(permissions.find(rule => rule.action === action), { action, resource: "*", effect: "deny" });
+    }
+  }
 });
 
 test("tool integration registers and executes plan, status and runs", async () => {
