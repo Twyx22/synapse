@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile, readdir } from "node:fs/promises";
+import { mkdtemp, rm, writeFile, readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FileStore } from "../src/core/store.ts";
@@ -81,7 +81,11 @@ test("runtime version and profile tools, profile restricted to coordinator",asyn
     const defs=new Map<string,ToolDef>();
     await registerTools({transform:async fn=>fn({namespace:()=>{},add:def=>{defs.set(def.name,def);}})},f.engine,undefined,undefined,id=>id==="worker");
     const ctx={sessionID:"coordinator",signal:new AbortController().signal};
-    assert.equal(JSON.parse((await defs.get("version")!.execute({},ctx)).content).version,"2.1.1");
+    const manifest = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+    const lock = JSON.parse(await readFile(new URL("../package-lock.json", import.meta.url), "utf8"));
+    assert.equal(JSON.parse((await defs.get("version")!.execute({},ctx)).content).version,manifest.version);
+    assert.equal(lock.version, manifest.version);
+    assert.equal(lock.packages[""].version, manifest.version);
     assert.equal(JSON.parse((await defs.get("profile")!.execute({runId:f.run.id},ctx)).content).runId,f.run.id);
     await assert.rejects(defs.get("profile")!.execute({runId:f.run.id},{...ctx,sessionID:"worker"}));
   }finally{await f.logger.flush();await f.cleanup();}

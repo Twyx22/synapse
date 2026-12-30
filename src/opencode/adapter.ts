@@ -337,6 +337,8 @@ export class OpenCodeAdapter implements AgentAdapter {
     await this.setupCall(input,setupDeadline,()=>this.sessions.update({ sessionID: session.id, permissions: [
       { action: "edit", resource: "*", effect: "deny" },
       { action: "shell", resource: "*", effect: "deny" },
+      // OpenCode 2.7 separates Code Mode API requests from shell permission.
+      { action: "opencode_api", resource: "*", effect: "deny" },
       { action: "subagent", resource: "*", effect: "deny" },
       { action: "question", resource: "*", effect: "deny" },
       { action: "external_directory", resource: "*", effect: "deny" },

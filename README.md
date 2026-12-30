@@ -33,7 +33,7 @@ Workers are read-only by default. Synapse does not automatically merge, deploy o
 
 ## Requirements
 
-OpenCode V2, Node.js 22 or newer, npm. Linux is the primary tested environment. The plugin uses the `@opencode/plugin` V2 SDK; check host compatibility after installation.
+OpenCode V2, Node.js 22 or newer, npm. Linux is the primary tested environment. The plugin uses the `@opencode/plugin` 2.7.0 SDK; check host compatibility after installation.
 
 ## Install from source
 
@@ -112,7 +112,9 @@ Data lives under `${XDG_DATA_HOME:-$HOME/.local/share}/synapse/projects/`, keyed
 | Priorities & releasing | [docs/ROADMAP.md](docs/ROADMAP.md), [docs/RELEASING.md](docs/RELEASING.md) |
 | Brand & communication | [docs/BRAND.md](docs/BRAND.md), [docs/COMMUNICATION.md](docs/COMMUNICATION.md) |
 
-## Stable release: 2.1.1
+## Stable release: 2.1.2
+
+OpenCode 2.7.0 SDK compatibility, restricted API permissions and reliability fixes for session recovery, messaging, verification and storage. See [release notes](release/v2.1.2.md) for validation and limitations.
 
 Opt-in [bounded agent disagreement](docs/DEBATE.md): explicit peer-challenge discovery without extra model calls, three sequential read-only sessions, explicit coordinator arbitration and durable evidence. Real-host functional qualification is recorded in [the release notes](release/v2.1.0.md).
 

@@ -26,12 +26,12 @@ npm run setup -- --global             # enregistrement global
 
 Pour un seul projet : `npm run setup -- --project /chemin/absolu`. Redémarre OpenCode puis vérifie `synapse_version`, `synapse_doctor` et `npm run health -- --project /chemin/absolu`.
 
-**Depuis une release Linux** : télécharge les fichiers de la même release (ZIP versionné, `install.sh` et `SHA256SUMS.txt`), ferme OpenCode puis, par exemple pour la v2.1.1 :
+**Depuis une release Linux** : télécharge les fichiers de la même release (ZIP versionné, `install.sh` et `SHA256SUMS.txt`), ferme OpenCode puis, par exemple pour la v2.1.2 :
 
 ```sh
 sha256sum -c SHA256SUMS.txt
-unzip Synapse-OpenCode-v2.1.1.zip
-bash synapse-opencode/scripts/install-synapse.sh Synapse-OpenCode-v2.1.1.zip
+unzip Synapse-OpenCode-v2.1.2.zip
+bash synapse-opencode/scripts/install-synapse.sh Synapse-OpenCode-v2.1.2.zip
 ```
 
 Garde un chemin d'installation stable ; installation et rollback : [docs/INSTALLATION.md](docs/INSTALLATION.md). Sans OpenCode : `npm run demo` (adaptateur simulé).
@@ -48,7 +48,9 @@ Le stockage persistant se trouve sous `${XDG_DATA_HOME:-$HOME/.local/share}/syna
 
 La v2.0.0 est qualifiée sur un hôte OpenCode réel (décembre 2026) ; les limitations connues (L1–L7) sont documentées dans [docs/ROADMAP.md](docs/ROADMAP.md). Licence MIT, projet indépendant d'OpenCode.
 
-## Version stable 2.1.1
+## Version stable 2.1.2
+
+Compatibilité SDK OpenCode 2.7.0, restrictions des appels API et corrections de fiabilité des sessions, messages, vérifications et données. Voir [les notes de version](release/v2.1.2.md) pour les validations et limites.
 
 [Débat borné entre agents](docs/DEBATE.md) : repérage des contestations explicites sans appel supplémentaire, trois sessions maximum sur autorisation, arbitrage du coordinateur et trace persistante. Qualification fonctionnelle OpenCode documentée dans [les notes de version](release/v2.1.0.md).
 
